@@ -766,4 +766,24 @@ describe('DiscomfortIndexAccessory Hold', () => {
     expect(switchService.updateCharacteristic).toHaveBeenCalledWith('On', false);
     handler.stop();
   });
+
+  it('never names a DI in Hold logs before the first reading has arrived', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const { handler, log, setHold } = buildWithHold();
+
+    setHold!(true);
+    await handler.start();
+    setHold!(false);
+
+    // The initial 0 is not a measured DI; naming it in a log invites chasing a reading that never was.
+    const holdLogs = (log.info as unknown as ReturnType<typeof vi.fn>).mock.calls
+      .map(args => String(args[0]))
+      .filter(line => line.includes('Hold'));
+    expect(holdLogs).toHaveLength(2);
+    for (const line of holdLogs) {
+      expect(line).not.toMatch(/DI 0\b/);
+      expect(line).toContain('no reading yet');
+    }
+    handler.stop();
+  });
 });

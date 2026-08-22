@@ -172,14 +172,22 @@ export class DiscomfortIndexAccessory {
       // The timeout is a failsafe against a Hold nobody turns off: the DI would stay pinned while the
       // sensor still looks healthy, so nothing would ever surface the mistake.
       this.holdTimer = setTimeout(() => this.releaseHoldOnTimeout(), this.holdTimeoutMs);
-      this.platform.log.info(`[${this.sensor.name}] Hold engaged; reporting DI ${this.currentDI} until released.`);
+      this.platform.log.info(
+        `[${this.sensor.name}] Hold engaged; reporting ${this.describeReported()} until released.`,
+      );
       return;
     }
 
     // Releasing republishes the live readings straight away. Waiting for the next tick would leave the
     // pinned value in place for up to a full update interval after the operator released Hold.
     this.publishLive();
-    this.platform.log.info(`[${this.sensor.name}] Hold released; reporting DI ${this.currentDI} again.`);
+    this.platform.log.info(`[${this.sensor.name}] Hold released; now reporting ${this.describeReported()}.`);
+  }
+
+  // Names what HomeKit is being told, for logs. Before the first successful poll `currentDI` is still
+  // its initial 0, which was never measured; naming it would invite chasing a reading that never was.
+  private describeReported(): string {
+    return this.lastSuccessAt === undefined ? 'no reading yet' : `DI ${this.currentDI}`;
   }
 
   private clearHoldTimer(): void {
@@ -198,7 +206,8 @@ export class DiscomfortIndexAccessory {
     this.publishLive();
     this.holdService?.updateCharacteristic(this.platform.Characteristic.On, false);
     this.platform.log.info(
-      `[${this.sensor.name}] Hold timed out after ${this.holdTimeoutMs / 60000} minutes; reporting DI ${this.currentDI} again.`,
+      `[${this.sensor.name}] Hold timed out after ${this.holdTimeoutMs / 60000} minutes; `
+      + `now reporting ${this.describeReported()}.`,
     );
   }
 
