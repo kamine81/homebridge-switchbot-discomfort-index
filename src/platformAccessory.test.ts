@@ -734,4 +734,36 @@ describe('DiscomfortIndexAccessory Hold', () => {
     expect(getHold!()).toBe(false);
     handler.stop();
   });
+
+  it('pushes nothing when Hold is released before any reading has arrived', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const { handler, baseService, setHold } = buildWithHold();
+
+    setHold!(true);
+    await handler.start();                 // the only poll fails, so there is no DI yet
+    baseService.updateCharacteristic.mockClear();
+
+    setHold!(false);
+
+    // Publishing here would hand HomeKit the initial 0 as if it were a measured DI.
+    expect(baseService.updateCharacteristic).not.toHaveBeenCalled();
+    handler.stop();
+  });
+
+  it('pushes nothing when the Hold timeout fires before any reading has arrived', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const sensor = { ...VALID_SENSOR, enableHold: true, holdTimeoutMinutes: 1 };
+    const { handler, baseService, switchService, setHold } = buildWithHold(sensor);
+
+    setHold!(true);
+    await handler.start();
+    baseService.updateCharacteristic.mockClear();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(baseService.updateCharacteristic).not.toHaveBeenCalled();
+    // The switch itself must still go off, otherwise the tile stays on with nothing held.
+    expect(switchService.updateCharacteristic).toHaveBeenCalledWith('On', false);
+    handler.stop();
+  });
 });

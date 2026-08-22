@@ -202,8 +202,13 @@ export class DiscomfortIndexAccessory {
     );
   }
 
-  // Copies the latest readings into the reported values and pushes them to HomeKit.
+  // Copies the latest readings into the reported values and pushes them to HomeKit. Does nothing before
+  // the first successful poll: there is no reading to publish, and pushing the initial 0 would hand
+  // HomeKit a DI that was never measured. The getters keep reporting a communication failure instead.
   private publishLive(): void {
+    if (this.lastSuccessAt === undefined) {
+      return;
+    }
     this.currentDI = this.liveDI;
     this.baseService.updateCharacteristic(
       this.platform.Characteristic.CurrentTemperature,
