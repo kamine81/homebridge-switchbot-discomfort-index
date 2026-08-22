@@ -8,6 +8,7 @@ import {
   isValidDeviceId,
   isValidToken,
   resolveOffset,
+  resolveHoldTimeoutMinutes,
   resolveScale,
   resolveUpdateInterval,
 } from './utils';
@@ -265,5 +266,49 @@ describe('isSensorConfig', () => {
 
   it('returns false for a non-object', () => {
     expect(isSensorConfig('string')).toBe(false);
+  });
+});
+
+describe('resolveHoldTimeoutMinutes', () => {
+  it('defaults when the value is absent', () => {
+    expect(resolveHoldTimeoutMinutes(undefined)).toEqual({ value: 30 });
+  });
+
+  it('accepts a value inside the allowed range without warning', () => {
+    expect(resolveHoldTimeoutMinutes(90)).toEqual({ value: 90 });
+  });
+
+  it('rounds a fractional value, since the timeout is expressed in whole minutes', () => {
+    const result = resolveHoldTimeoutMinutes(30.4);
+    expect(result.value).toBe(30);
+    expect(result.warning).toContain('rounded');
+  });
+
+  it('clamps out-of-range values and warns', () => {
+    expect(resolveHoldTimeoutMinutes(0).value).toBe(1);
+    expect(resolveHoldTimeoutMinutes(0).warning).toContain('minimum');
+    expect(resolveHoldTimeoutMinutes(999).value).toBe(240);
+    expect(resolveHoldTimeoutMinutes(999).warning).toContain('maximum');
+  });
+
+  it('falls back to the default and warns on a non-finite value', () => {
+    const result = resolveHoldTimeoutMinutes('soon');
+    expect(result.value).toBe(30);
+    expect(result.warning).toContain('Invalid holdTimeoutMinutes');
+  });
+});
+
+describe('holdTimeoutMinutes bounds stay in sync with config.schema.json', () => {
+  const props = schema.schema.properties.sensors.items.properties;
+
+  it('declares holdTimeoutMinutes as an integer field in the schema', () => {
+    expect(props.holdTimeoutMinutes.type).toBe('integer');
+  });
+
+  it('resolveHoldTimeoutMinutes matches the schema default/minimum/maximum', () => {
+    const { default: def, minimum, maximum } = props.holdTimeoutMinutes;
+    expect(resolveHoldTimeoutMinutes(undefined).value).toBe(def);
+    expect(resolveHoldTimeoutMinutes(minimum - 1).value).toBe(minimum);
+    expect(resolveHoldTimeoutMinutes(maximum + 1).value).toBe(maximum);
   });
 });

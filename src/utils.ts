@@ -25,6 +25,8 @@ export interface SensorConfig {
   enableScale?: boolean;
   scale?: number;
   offset?: number;
+  enableHold?: boolean;
+  holdTimeoutMinutes?: number;
 }
 
 export function isSensorConfig(v: unknown): v is SensorConfig {
@@ -36,7 +38,9 @@ export function isSensorConfig(v: unknown): v is SensorConfig {
     (obj.updateInterval === undefined || typeof obj.updateInterval === 'number') &&
     (obj.enableScale === undefined || typeof obj.enableScale === 'boolean') &&
     (obj.scale === undefined || typeof obj.scale === 'number') &&
-    (obj.offset === undefined || typeof obj.offset === 'number')
+    (obj.offset === undefined || typeof obj.offset === 'number') &&
+    (obj.enableHold === undefined || typeof obj.enableHold === 'boolean') &&
+    (obj.holdTimeoutMinutes === undefined || typeof obj.holdTimeoutMinutes === 'number')
   );
 }
 
@@ -157,4 +161,40 @@ export function buildSwitchBotAuthHeaders(
     .update(token + t + nonce)
     .digest('base64');
   return { sign, t, nonce };
+}
+
+// Keep these in sync with the `holdTimeoutMinutes` field in config.schema.json
+// (minimum/maximum/default). utils.test.ts asserts they match the schema to catch drift.
+const MIN_HOLD_TIMEOUT_MINUTES = 1;
+const MAX_HOLD_TIMEOUT_MINUTES = 240;
+const DEFAULT_HOLD_TIMEOUT_MINUTES = 30;
+
+// Resolves how long Hold stays engaged before releasing itself. The timeout is a failsafe: a Hold left
+// on would pin the reported DI indefinitely while the sensor still looks healthy, so the upper bound is
+// deliberately a few hours rather than a day. Unlike scale/offset the unit is whole minutes, hence the
+// rounding. The field is named with its unit because the neighbouring `updateInterval` is in seconds and
+// an unqualified `holdTimeout` would invite entering 30 and getting 30 seconds.
+export function resolveHoldTimeoutMinutes(raw: unknown): Readonly<ResolvedValue> {
+  if (raw === undefined) return { value: DEFAULT_HOLD_TIMEOUT_MINUTES };
+
+  if (!Number.isFinite(raw)) {
+    return {
+      value: DEFAULT_HOLD_TIMEOUT_MINUTES,
+      warning: `Invalid holdTimeoutMinutes value (${String(raw)}). Using default of ${DEFAULT_HOLD_TIMEOUT_MINUTES} minutes.`,
+    };
+  }
+
+  const num = raw as number;
+  const rounded = Number.isInteger(num) ? num : Math.round(num);
+  const clamped = Math.min(MAX_HOLD_TIMEOUT_MINUTES, Math.max(MIN_HOLD_TIMEOUT_MINUTES, rounded));
+
+  if (num === clamped) return { value: clamped };
+
+  const parts: string[] = [];
+  if (!Number.isInteger(num)) parts.push(`rounded from ${num} to ${rounded}`);
+  if (clamped !== rounded) {
+    parts.push(`clamped to ${clamped === MIN_HOLD_TIMEOUT_MINUTES ? 'minimum' : 'maximum'} ${clamped}`);
+  }
+
+  return { value: clamped, warning: `holdTimeoutMinutes ${parts.join(', ')}.` };
 }

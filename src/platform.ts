@@ -8,7 +8,7 @@ import {
   Service,
 } from 'homebridge';
 
-import { PLATFORM_NAME, PLUGIN_NAME, SCALED_NAME_SUFFIX, SCALED_UUID_PREFIX, UUID_PREFIX } from './settings';
+import { HOLD_NAME_SUFFIX, HOLD_UUID_PREFIX, PLATFORM_NAME, PLUGIN_NAME, SCALED_NAME_SUFFIX, SCALED_UUID_PREFIX, UUID_PREFIX } from './settings';
 import { DiscomfortIndexAccessory } from './platformAccessory';
 import { isValidDeviceId, isSensorConfig, isValidToken, type SensorConfig } from './utils';
 
@@ -92,10 +92,23 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
         );
       }
 
-      // One handler per device drives both accessories from a single API poll. It is keyed by the
+      // When enabled, a switch accessory lets the operator pin the reported DI (see CONTEXT.md: Hold).
+      let holdAccessory: PlatformAccessory | undefined;
+      if (sensor.enableHold) {
+        const holdUuid = this.api.hap.uuid.generate(`${HOLD_UUID_PREFIX}${sensor.deviceId}`);
+        validUuids.add(holdUuid);
+        holdAccessory = this.resolveAccessory(holdUuid, sensor.name + HOLD_NAME_SUFFIX, sensor);
+      } else if (sensor.holdTimeoutMinutes !== undefined) {
+        // holdTimeoutMinutes only takes effect on the hold accessory; without enableHold it is ignored.
+        this.log.warn(
+          `[${sensor.name}] holdTimeoutMinutes is set but enableHold is not enabled; it will be ignored.`,
+        );
+      }
+
+      // One handler per device drives every accessory from a single API poll. It is keyed by the
       // base UUID; stop any previous handler before replacing it to avoid leaking its timer.
       this.handlers.get(baseUuid)?.stop();
-      const handler = new DiscomfortIndexAccessory(this, baseAccessory, token, secret, scaledAccessory);
+      const handler = new DiscomfortIndexAccessory(this, baseAccessory, token, secret, scaledAccessory, holdAccessory);
       this.handlers.set(baseUuid, handler);
       this.scheduleStart(handler, sensor.name, startIndex * 200);
       startIndex++;

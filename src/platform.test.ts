@@ -9,14 +9,16 @@ interface FakeService {
   setCharacteristic: (...args: unknown[]) => FakeService;
   getCharacteristic: (...args: unknown[]) => {
     onGet: (cb: unknown) => unknown;
+    onSet: (cb: unknown) => unknown;
     setProps: (props: unknown) => unknown;
   };
-  updateCharacteristic: (...args: unknown[]) => FakeService;
+  updateCharacteristic: ReturnType<typeof vi.fn>;
 }
 
 function createFakeService(): FakeService {
   const characteristic = {
     onGet: vi.fn().mockReturnThis(),
+    onSet: vi.fn().mockReturnThis(),
     setProps: vi.fn().mockReturnThis(),
   };
   const service: FakeService = {
@@ -34,6 +36,7 @@ interface FakePlatformAccessory {
   getService: (...args: unknown[]) => FakeService;
   addService: (...args: unknown[]) => FakeService;
   on: (event: string, cb: () => void) => void;
+  _switchService?: FakeService;
 }
 
 interface FakeApiHarness {
@@ -49,6 +52,7 @@ function createHarness(): FakeApiHarness {
   const Service = {
     AccessoryInformation: 'AccessoryInformation',
     TemperatureSensor: 'TemperatureSensor',
+    Switch: 'Switch',
   };
   const Characteristic = {
     Manufacturer: 'Manufacturer',
@@ -56,6 +60,7 @@ function createHarness(): FakeApiHarness {
     SerialNumber: 'SerialNumber',
     Name: 'Name',
     CurrentTemperature: 'CurrentTemperature',
+    On: 'On',
   };
 
   const eventHandlers = new Map<string, Array<() => void>>();
@@ -66,12 +71,16 @@ function createHarness(): FakeApiHarness {
     this.context = {};
     const accessoryInfoService = createFakeService();
     const tempSensorService = createFakeService();
+    const switchService = createFakeService();
+    this._switchService = switchService;
     this.getService = vi.fn((key: unknown) => {
       if (key === Service.AccessoryInformation) return accessoryInfoService;
-      if (key === Service.TemperatureSensor) return tempSensorService;
+      if (key === Service.Switch) return switchService;
       return tempSensorService;
     }) as unknown as FakePlatformAccessory['getService'];
-    this.addService = vi.fn(() => tempSensorService) as unknown as FakePlatformAccessory['addService'];
+    this.addService = vi.fn((key: unknown) => (
+      key === Service.Switch ? switchService : tempSensorService
+    )) as unknown as FakePlatformAccessory['addService'];
     this.on = vi.fn();
   } as unknown as new (name: string, uuid: string) => PlatformAccessory;
 
@@ -709,6 +718,79 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
     expect(harness.log.error).toHaveBeenCalledWith(
       expect.stringContaining(`[${VALID_SENSOR_A.name}] Handler failed to start: start failure`),
     );
+
+    harness.triggerShutdown();
+  });
+
+  it('registers a third Hold accessory when enableHold is true', () => {
+    const harness = createHarness();
+    const config = makeConfig([{ ...VALID_SENSOR_A, enableScale: true, enableHold: true }]);
+
+    const platform = new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+
+    expect(platform.accessories).toHaveLength(3);
+    const hold = platform.accessories.find(
+      a => a.UUID === `uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`,
+    );
+    expect(hold).toBeDefined();
+    expect(hold!.displayName).toBe(`${VALID_SENSOR_A.name} Hold`);
+
+    harness.triggerShutdown();
+  });
+
+  it('warns when holdTimeoutMinutes is set but enableHold is not enabled', () => {
+    const harness = createHarness();
+    const config = makeConfig([{ ...VALID_SENSOR_A, holdTimeoutMinutes: 90 }]);
+
+    const platform = new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+
+    expect(platform.accessories).toHaveLength(1);
+    expect(harness.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('enableHold is not enabled'),
+    );
+
+    harness.triggerShutdown();
+  });
+
+  it('removes the Hold accessory when enableHold is toggled off', () => {
+    const harness = createHarness();
+    const sensor: SensorConfig = { ...VALID_SENSOR_A, enableHold: true };
+    const config = makeConfig([sensor]);
+
+    const platform = new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+    expect(platform.accessories).toHaveLength(2);
+
+    delete sensor.enableHold;
+    harness.triggerLaunch();
+
+    expect(harness.unregisterPlatformAccessories).toHaveBeenCalledTimes(1);
+    const unregistered = harness.unregisterPlatformAccessories.mock.calls[0][2] as PlatformAccessory[];
+    expect(unregistered[0].UUID).toBe(`uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`);
+
+    harness.triggerShutdown();
+  });
+
+  it('pushes the Hold switch back off when discoverDevices rebuilds the handler', () => {
+    const harness = createHarness();
+    const config = makeConfig([{ ...VALID_SENSOR_A, enableHold: true }]);
+
+    const platform = new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+
+    const hold = platform.accessories.find(
+      a => a.UUID === `uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`,
+    ) as unknown as FakePlatformAccessory;
+    const switchService = hold._switchService!;
+    switchService.updateCharacteristic = vi.fn(() => switchService);
+
+    // A config reload builds a new handler with Hold disengaged, while the accessory (and its cached
+    // characteristic value) is reused. The switch has to be pushed back off to match.
+    harness.triggerLaunch();
+
+    expect(switchService.updateCharacteristic).toHaveBeenCalledWith('On', false);
 
     harness.triggerShutdown();
   });
