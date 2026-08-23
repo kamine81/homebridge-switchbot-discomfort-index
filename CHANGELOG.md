@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - `holdTimeoutMinutes` (default 30, min 1, max 240) releases Hold by itself as a
   failsafe against a Hold nobody turns off. Hold is not persisted across
   restarts.
+- `holdAccessoryType` (`switch` | `outlet`, default `switch`) selects the HomeKit
+  service the Hold accessory exposes. Both behave identically; only the Home
+  app's presentation differs. Changing it removes the previous service, so
+  automations referencing the old Hold control must be re-created.
 
 ## [1.0.0] - 2026-07-11
 

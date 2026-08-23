@@ -25,6 +25,12 @@ A state in which the *reported* DI is pinned to the value it had at the moment H
 is not a stopped sensor and not stopped polling — only the number handed to HomeKit is fixed.
 _Avoid_: freeze, lock, pause, maintain
 
+**Hold accessory**:
+The accessory carrying the Hold control. Its HomeKit service type is configurable
+(`holdAccessoryType`: a `Switch` or an `Outlet`); both carry only an `On` characteristic and behave
+identically, so the type is a presentation choice.
+_Avoid_: hold button, hold switch (when the type matters)
+
 **Reported DI**:
 The number HomeKit actually observes. Normally it tracks the Raw DI; while Hold is engaged it stays
 at the pinned value.

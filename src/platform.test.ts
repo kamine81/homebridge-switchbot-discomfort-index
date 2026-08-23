@@ -33,10 +33,12 @@ interface FakePlatformAccessory {
   displayName: string;
   UUID: string;
   context: { sensor?: SensorConfig };
-  getService: (...args: unknown[]) => FakeService;
+  getService: (...args: unknown[]) => FakeService | undefined;
   addService: (...args: unknown[]) => FakeService;
+  removeService: (service: unknown) => void;
   on: (event: string, cb: () => void) => void;
   _switchService?: FakeService;
+  _outletService?: FakeService;
 }
 
 interface FakeApiHarness {
@@ -53,6 +55,7 @@ function createHarness(): FakeApiHarness {
     AccessoryInformation: 'AccessoryInformation',
     TemperatureSensor: 'TemperatureSensor',
     Switch: 'Switch',
+    Outlet: 'Outlet',
   };
   const Characteristic = {
     Manufacturer: 'Manufacturer',
@@ -72,15 +75,32 @@ function createHarness(): FakeApiHarness {
     const accessoryInfoService = createFakeService();
     const tempSensorService = createFakeService();
     const switchService = createFakeService();
+    const outletService = createFakeService();
     this._switchService = switchService;
-    this.getService = vi.fn((key: unknown) => {
-      if (key === Service.AccessoryInformation) return accessoryInfoService;
-      if (key === Service.Switch) return switchService;
-      return tempSensorService;
-    }) as unknown as FakePlatformAccessory['getService'];
-    this.addService = vi.fn((key: unknown) => (
-      key === Service.Switch ? switchService : tempSensorService
-    )) as unknown as FakePlatformAccessory['addService'];
+    this._outletService = outletService;
+    // Tracks which services the accessory actually carries, so code that has to add or remove one
+    // (the Hold service, whose type is configurable) sees real presence rather than a service for
+    // every key it asks for.
+    const byKey: Record<string, FakeService> = {
+      [Service.AccessoryInformation]: accessoryInfoService,
+      [Service.TemperatureSensor]: tempSensorService,
+      [Service.Switch]: switchService,
+      [Service.Outlet]: outletService,
+    };
+    const services = new Map<string, FakeService>([[Service.AccessoryInformation, accessoryInfoService]]);
+    this.getService = vi.fn(
+      (key: unknown) => services.get(String(key)),
+    ) as unknown as FakePlatformAccessory['getService'];
+    this.addService = vi.fn((key: unknown) => {
+      const service = byKey[String(key)];
+      services.set(String(key), service);
+      return service;
+    }) as unknown as FakePlatformAccessory['addService'];
+    this.removeService = vi.fn((service: unknown) => {
+      for (const [key, value] of services) {
+        if (value === service) services.delete(key);
+      }
+    });
     this.on = vi.fn();
   } as unknown as new (name: string, uuid: string) => PlatformAccessory;
 
@@ -633,6 +653,7 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
       context: { sensor },
       getService: vi.fn(() => service) as unknown as FakePlatformAccessory['getService'],
       addService: vi.fn(() => service) as unknown as FakePlatformAccessory['addService'],
+      removeService: vi.fn(),
       on: vi.fn(),
     };
   }
@@ -749,6 +770,35 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
     expect(platform.accessories).toHaveLength(1);
     expect(harness.log.warn).toHaveBeenCalledWith(
       expect.stringContaining('enableHold is not enabled'),
+    );
+
+    harness.triggerShutdown();
+  });
+
+  it('warns when holdAccessoryType is set but enableHold is not enabled', () => {
+    const harness = createHarness();
+    const config = makeConfig([{ ...VALID_SENSOR_A, holdAccessoryType: 'outlet' }]);
+
+    const platform = new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+
+    expect(platform.accessories).toHaveLength(1);
+    expect(harness.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('holdAccessoryType is set but enableHold is not enabled'),
+    );
+
+    harness.triggerShutdown();
+  });
+
+  it('names both ignored Hold fields in a single warning', () => {
+    const harness = createHarness();
+    const config = makeConfig([{ ...VALID_SENSOR_A, holdTimeoutMinutes: 90, holdAccessoryType: 'outlet' }]);
+
+    new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+
+    expect(harness.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('holdTimeoutMinutes/holdAccessoryType are set but enableHold is not enabled'),
     );
 
     harness.triggerShutdown();

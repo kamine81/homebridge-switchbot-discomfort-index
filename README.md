@@ -71,6 +71,7 @@ Find the `deviceId` of your temperature/humidity device in the `deviceList` arra
           "scale": 3,
           "offset": 60,
           "enableHold": true,
+          "holdAccessoryType": "switch",
           "holdTimeoutMinutes": 30
         }
       ]
@@ -90,7 +91,8 @@ Find the `deviceId` of your temperature/humidity device in the `deviceList` arra
 | `sensors[].enableScale`    | Add a separate scaled accessory for finer triggers (default `false`)                      |
 | `sensors[].scale`          | Factor multiplied with `(DI − offset)` on the scaled accessory (default 2, min 1, max 10) |
 | `sensors[].offset`         | DI baseline subtracted before scaling (default 0, min 0, max 150)                         |
-| `sensors[].enableHold`     | Add a switch accessory that pins the reported DI while on (default `false`)               |
+| `sensors[].enableHold`     | Add an accessory that pins the reported DI while on (default `false`)                     |
+| `sensors[].holdAccessoryType` | HomeKit service used for the Hold accessory: `switch` or `outlet` (default `switch`)   |
 | `sensors[].holdTimeoutMinutes` | How long Hold stays engaged before releasing itself (default 30, min 1, max 240)      |
 
 ### Finer automation thresholds with a scaled accessory
@@ -119,13 +121,21 @@ The DI climbs, a HomeKit automation sees the threshold cross, and cooling switch
 cycle. The Home app cannot express "only if the air conditioner is not sterilising": its built-in
 automation conditions cover time of day and people presence, not the state of another accessory.
 
-With `enableHold` on, an **additional switch accessory** (named `<name> Hold`) is registered. While
-that switch is on, the reported DI stays pinned at the value it had when you turned it on, so any
+With `enableHold` on, an **additional accessory** (named `<name> Hold`) is registered. While
+it is on, the reported DI stays pinned at the value it had when you turned it on, so any
 automation watching the DI sees no change. Polling continues in the background, so the accessory does
 not go unresponsive, and both the base and the scaled accessory are pinned together.
 
 > **Turn Hold on before starting the cycle.** Hold pins the value from the moment it is engaged; if
 > the DI has already crossed your threshold, the automation has already fired and Hold cannot undo it.
+
+`holdAccessoryType` chooses which HomeKit service that accessory exposes — a `switch` (the default)
+or an `outlet`. Both carry a single on/off control and behave identically; only how the Home app
+icons, groups, and summarises the accessory differs, so pick whichever fits your setup.
+
+> **Changing the type re-creates the control.** The old service is removed from the accessory, so any
+> automation, scene, or shortcut that pointed at the previous Hold button stops working and must be
+> set up again. Since automations are the whole point of Hold, change the type before you build them.
 
 Hold releases itself after `holdTimeoutMinutes` and switches itself off in the Home app. This is a
 failsafe: a Hold nobody turns off would pin the DI indefinitely while the sensor still looked healthy,
@@ -135,15 +145,15 @@ config is reloaded — it is deliberately not persisted.
 If the sensor stops answering while Hold is engaged, HomeKit is still told about the communication
 failure. Hold suppresses automations; it does not hide faults.
 
-Because it is a regular switch, an automation can turn Hold on for you — for example when you start
-the sterilisation cycle from HomeKit.
+Because it is a regular on/off accessory, an automation can turn Hold on for you — for example when
+you start the sterilisation cycle from HomeKit.
 
 ## Versioning
 
 This plugin follows [Semantic Versioning](https://semver.org/) against its **configuration contract** — the fields defined in `config.schema.json` and the behaviour they produce in HomeKit:
 
 - platform level: `name`, `token`, `secret`, `sensors[]`
-- per sensor: `name`, `deviceId`, `updateInterval`, `enableScale`, `scale`, `offset`, `enableHold`, `holdTimeoutMinutes`
+- per sensor: `name`, `deviceId`, `updateInterval`, `enableScale`, `scale`, `offset`, `enableHold`, `holdAccessoryType`, `holdTimeoutMinutes`
 
 Releases are numbered against that contract:
 

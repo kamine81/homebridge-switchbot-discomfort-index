@@ -92,16 +92,22 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
         );
       }
 
-      // When enabled, a switch accessory lets the operator pin the reported DI (see CONTEXT.md: Hold).
+      // When enabled, a switch or outlet accessory lets the operator pin the reported DI
+      // (see CONTEXT.md: Hold).
       let holdAccessory: PlatformAccessory | undefined;
       if (sensor.enableHold) {
         const holdUuid = this.api.hap.uuid.generate(`${HOLD_UUID_PREFIX}${sensor.deviceId}`);
         validUuids.add(holdUuid);
         holdAccessory = this.resolveAccessory(holdUuid, sensor.name + HOLD_NAME_SUFFIX, sensor);
-      } else if (sensor.holdTimeoutMinutes !== undefined) {
-        // holdTimeoutMinutes only takes effect on the hold accessory; without enableHold it is ignored.
+      } else if (sensor.holdTimeoutMinutes !== undefined || sensor.holdAccessoryType !== undefined) {
+        // These only take effect on the hold accessory; without enableHold they are ignored.
+        const ignored = [
+          sensor.holdTimeoutMinutes !== undefined ? 'holdTimeoutMinutes' : undefined,
+          sensor.holdAccessoryType !== undefined ? 'holdAccessoryType' : undefined,
+        ].filter((f): f is string => f !== undefined);
         this.log.warn(
-          `[${sensor.name}] holdTimeoutMinutes is set but enableHold is not enabled; it will be ignored.`,
+          `[${sensor.name}] ${ignored.join('/')} ${ignored.length === 1 ? 'is' : 'are'} set but enableHold `
+          + `is not enabled; ${ignored.length === 1 ? 'it' : 'they'} will be ignored.`,
         );
       }
 

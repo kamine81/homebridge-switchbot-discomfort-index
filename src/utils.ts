@@ -27,6 +27,10 @@ export interface SensorConfig {
   offset?: number;
   enableHold?: boolean;
   holdTimeoutMinutes?: number;
+  // Kept as a plain string rather than HoldAccessoryType for the same reason scale/offset are kept
+  // loose: a typo must warn and fall back, not drop the whole sensor. Narrowed by
+  // resolveHoldAccessoryType.
+  holdAccessoryType?: string;
 }
 
 export function isSensorConfig(v: unknown): v is SensorConfig {
@@ -40,7 +44,8 @@ export function isSensorConfig(v: unknown): v is SensorConfig {
     (obj.scale === undefined || typeof obj.scale === 'number') &&
     (obj.offset === undefined || typeof obj.offset === 'number') &&
     (obj.enableHold === undefined || typeof obj.enableHold === 'boolean') &&
-    (obj.holdTimeoutMinutes === undefined || typeof obj.holdTimeoutMinutes === 'number')
+    (obj.holdTimeoutMinutes === undefined || typeof obj.holdTimeoutMinutes === 'number') &&
+    (obj.holdAccessoryType === undefined || typeof obj.holdAccessoryType === 'string')
   );
 }
 
@@ -197,4 +202,33 @@ export function resolveHoldTimeoutMinutes(raw: unknown): Readonly<ResolvedValue>
   }
 
   return { value: clamped, warning: `holdTimeoutMinutes ${parts.join(', ')}.` };
+}
+
+// Which HomeKit service the Hold accessory exposes. Both carry only an `On` characteristic, so the
+// choice is purely how the Home app presents and groups the accessory; the Hold behaviour is identical.
+export type HoldAccessoryType = 'switch' | 'outlet';
+
+// Keep this list and the default in sync with the `holdAccessoryType` enum in config.schema.json.
+// utils.test.ts asserts they match to catch drift.
+const HOLD_ACCESSORY_TYPES: readonly HoldAccessoryType[] = ['switch', 'outlet'];
+const DEFAULT_HOLD_ACCESSORY_TYPE: HoldAccessoryType = 'switch';
+
+// Resolves the Hold accessory's service type. The default is 'switch' because that is what installs
+// predating this option already have: defaulting to anything else would silently swap the service on an
+// accessory HomeKit automations may already reference.
+export function resolveHoldAccessoryType(
+  raw: unknown,
+): Readonly<{ value: HoldAccessoryType; warning?: string }> {
+  if (raw === undefined) return { value: DEFAULT_HOLD_ACCESSORY_TYPE };
+
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : undefined;
+  if (normalized !== undefined && (HOLD_ACCESSORY_TYPES as readonly string[]).includes(normalized)) {
+    return { value: normalized as HoldAccessoryType };
+  }
+
+  return {
+    value: DEFAULT_HOLD_ACCESSORY_TYPE,
+    warning: `Invalid holdAccessoryType value (${String(raw)}). Expected one of ${HOLD_ACCESSORY_TYPES.join(', ')}. `
+      + `Using ${DEFAULT_HOLD_ACCESSORY_TYPE}.`,
+  };
 }

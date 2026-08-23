@@ -77,6 +77,26 @@
               "default": false,
               "description": "Register an additional switch accessory that, while on, pins the reported Discomfort Index to the value it had when the switch was turned on. Use it to stop HomeKit automations from reacting while the room is deliberately heated, e.g. during an air conditioner sterilisation cycle."
             },
+            "holdAccessoryType": {
+              "title": "Hold accessory type",
+              "type": "string",
+              "default": "switch",
+              "oneOf": [
+                {
+                  "title": "Switch",
+                  "enum": [
+                    "switch"
+                  ]
+                },
+                {
+                  "title": "Outlet",
+                  "enum": [
+                    "outlet"
+                  ]
+                }
+              ],
+              "description": "Which HomeKit service the Hold accessory exposes. Both behave identically; only how the Home app presents and groups the accessory differs. Changing this on an existing install replaces the service, so any automation, scene or shortcut that referenced the old button must be re-created."
+            },
             "holdTimeoutMinutes": {
               "title": "Hold timeout (minutes)",
               "type": "integer",
@@ -119,6 +139,13 @@
           }
         },
         "sensors[].enableHold",
+        {
+          "key": "sensors[].holdAccessoryType",
+          "type": "select",
+          "condition": {
+            "functionBody": "return model.sensors && model.sensors[arrayIndices] && model.sensors[arrayIndices].enableHold === true;"
+          }
+        },
         {
           "key": "sensors[].holdTimeoutMinutes",
           "type": "number",

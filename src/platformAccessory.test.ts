@@ -50,6 +50,7 @@ function createPlatformMock(log: Logger) {
     AccessoryInformation: 'AccessoryInformation',
     TemperatureSensor: 'TemperatureSensor',
     Switch: 'Switch',
+    Outlet: 'Outlet',
   };
   const Characteristic = {
     Manufacturer: 'Manufacturer',
@@ -73,23 +74,46 @@ function createPlatformMock(log: Logger) {
   };
 }
 
-function createAccessoryMock(sensor: SensorConfig, uuidPrefix = 'switchbot-di-') {
+// Models an accessory as the set of services it currently carries, so code that has to add or remove
+// one (the Hold service, whose type is configurable) is exercised against real presence/absence rather
+// than a fake that hands back every service unconditionally. `existing` seeds the services a cached
+// accessory would come back with.
+function createAccessoryMock(sensor: SensorConfig, uuidPrefix = 'switchbot-di-', existing: string[] = []) {
   const accessoryInfoService = createFakeService();
   const tempSensorService = createFakeService();
   const switchService = createFakeService();
+  const outletService = createFakeService();
+  const byKey: Record<string, ReturnType<typeof createFakeService>> = {
+    AccessoryInformation: accessoryInfoService,
+    TemperatureSensor: tempSensorService,
+    Switch: switchService,
+    Outlet: outletService,
+  };
+
+  const services = new Map<string, ReturnType<typeof createFakeService>>([
+    ['AccessoryInformation', accessoryInfoService],
+    ...existing.map(key => [key, byKey[key]] as const),
+  ]);
+
   return {
     displayName: sensor.name,
     UUID: `uuid:${uuidPrefix}${sensor.deviceId}`,
     context: { sensor },
-    getService: vi.fn((key: unknown) => {
-      if (key === 'AccessoryInformation') return accessoryInfoService;
-      if (key === 'Switch') return switchService;
-      return tempSensorService;
+    getService: vi.fn((key: unknown) => services.get(String(key))),
+    addService: vi.fn((key: unknown) => {
+      const service = byKey[String(key)];
+      services.set(String(key), service);
+      return service;
     }),
-    addService: vi.fn((key: unknown) => (key === 'Switch' ? switchService : tempSensorService)),
+    removeService: vi.fn((service: unknown) => {
+      for (const [key, value] of services) {
+        if (value === service) services.delete(key);
+      }
+    }),
     on: vi.fn(),
     _tempSensorService: tempSensorService,
     _switchService: switchService,
+    _outletService: outletService,
   };
 }
 
@@ -510,7 +534,7 @@ describe('DiscomfortIndexAccessory Hold', () => {
     }));
   }
 
-  function buildWithHold(sensor: SensorConfig = VALID_SENSOR, withScaled = false) {
+  function buildWithHold(sensor: SensorConfig = VALID_SENSOR, withScaled = false, holdExisting: string[] = []) {
     const log: Logger = {
       info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), log: vi.fn(), success: vi.fn(),
     } as unknown as Logger;
@@ -518,7 +542,7 @@ describe('DiscomfortIndexAccessory Hold', () => {
     const platform = createPlatformMock(log) as unknown as Parameters<typeof DiscomfortIndexAccessory>[0];
     const accessory = createAccessoryMock(sensor);
     const scaledAccessory = withScaled ? createAccessoryMock(sensor, 'switchbot-di-scaled-') : undefined;
-    const holdAccessory = createAccessoryMock(sensor, 'switchbot-di-hold-');
+    const holdAccessory = createAccessoryMock(sensor, 'switchbot-di-hold-', holdExisting);
 
     const handler = new DiscomfortIndexAccessory(
       platform,
@@ -536,6 +560,8 @@ describe('DiscomfortIndexAccessory Hold', () => {
       getScaled: scaledAccessory?._tempSensorService.characteristic._getHandler,
       baseService: accessory._tempSensorService,
       switchService: holdAccessory._switchService,
+      outletService: holdAccessory._outletService,
+      holdAccessory,
       setHold: holdAccessory._switchService.characteristic._setHandler,
       getHold: holdAccessory._switchService.characteristic._getHandler,
     };
@@ -784,6 +810,120 @@ describe('DiscomfortIndexAccessory Hold', () => {
       expect(line).not.toMatch(/DI 0\b/);
       expect(line).toContain('no reading yet');
     }
+    handler.stop();
+  });
+});
+
+describe('DiscomfortIndexAccessory Hold accessory type', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('test - fetch suppressed')));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function build(sensor: SensorConfig, existing: string[] = []) {
+    const log: Logger = {
+      info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), log: vi.fn(), success: vi.fn(),
+    } as unknown as Logger;
+    const platform = createPlatformMock(log) as unknown as Parameters<typeof DiscomfortIndexAccessory>[0];
+    const accessory = createAccessoryMock(sensor);
+    const holdAccessory = createAccessoryMock(sensor, 'switchbot-di-hold-', existing);
+
+    const handler = new DiscomfortIndexAccessory(
+      platform,
+      accessory as unknown as Parameters<typeof DiscomfortIndexAccessory>[1],
+      'token',
+      'secret',
+      undefined,
+      holdAccessory as unknown as Parameters<typeof DiscomfortIndexAccessory>[5],
+    );
+    return { handler, log, holdAccessory };
+  }
+
+  it('exposes Hold as a Switch by default, so an existing install keeps the accessory it was set up with', () => {
+    const { handler, holdAccessory } = build({ ...VALID_SENSOR, enableHold: true });
+
+    expect(holdAccessory.addService).toHaveBeenCalledWith('Switch');
+    expect(holdAccessory.addService).not.toHaveBeenCalledWith('Outlet');
+    handler.stop();
+  });
+
+  it('exposes Hold as an Outlet when configured', () => {
+    const { handler, holdAccessory } = build({ ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' });
+
+    expect(holdAccessory.addService).toHaveBeenCalledWith('Outlet');
+    expect(holdAccessory.addService).not.toHaveBeenCalledWith('Switch');
+    handler.stop();
+  });
+
+  it('drives Hold through the Outlet On characteristic', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+    })));
+    const { handler, holdAccessory } = build({ ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' });
+    const outlet = holdAccessory._outletService;
+
+    await handler.start();
+    outlet.characteristic._setHandler!(true);
+
+    expect(outlet.characteristic._getHandler!()).toBe(true);
+    handler.stop();
+  });
+
+  it('forces the Outlet off during setup, the same as the Switch', () => {
+    const { handler, holdAccessory } = build({ ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' });
+
+    expect(holdAccessory._outletService.updateCharacteristic).toHaveBeenCalledWith('On', false);
+    handler.stop();
+  });
+
+  // The Hold accessory keeps its UUID across a type change, so the cached accessory still carries the
+  // service of the old type. Left in place it would show up as a second button on the same accessory.
+  it('removes a cached Switch when the type is changed to Outlet', () => {
+    const { handler, holdAccessory } = build(
+      { ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' },
+      ['Switch'],
+    );
+
+    expect(holdAccessory.removeService).toHaveBeenCalledWith(holdAccessory._switchService);
+    expect(holdAccessory.addService).toHaveBeenCalledWith('Outlet');
+    handler.stop();
+  });
+
+  it('removes a cached Outlet when the type is changed back to Switch', () => {
+    const { handler, holdAccessory } = build(
+      { ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'switch' },
+      ['Outlet'],
+    );
+
+    expect(holdAccessory.removeService).toHaveBeenCalledWith(holdAccessory._outletService);
+    expect(holdAccessory.addService).toHaveBeenCalledWith('Switch');
+    handler.stop();
+  });
+
+  it('leaves the service alone when the type is unchanged', () => {
+    const { handler, holdAccessory } = build(
+      { ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' },
+      ['Outlet'],
+    );
+
+    expect(holdAccessory.removeService).not.toHaveBeenCalled();
+    expect(holdAccessory.addService).not.toHaveBeenCalled();
+    handler.stop();
+  });
+
+  it('falls back to a Switch and warns when the configured type is not recognised', () => {
+    const { handler, log, holdAccessory } = build(
+      { ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'lightbulb' },
+    );
+
+    expect(holdAccessory.addService).toHaveBeenCalledWith('Switch');
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('holdAccessoryType'));
     handler.stop();
   });
 });

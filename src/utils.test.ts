@@ -8,6 +8,7 @@ import {
   isValidDeviceId,
   isValidToken,
   resolveOffset,
+  resolveHoldAccessoryType,
   resolveHoldTimeoutMinutes,
   resolveScale,
   resolveUpdateInterval,
@@ -310,5 +311,49 @@ describe('holdTimeoutMinutes bounds stay in sync with config.schema.json', () =>
     expect(resolveHoldTimeoutMinutes(undefined).value).toBe(def);
     expect(resolveHoldTimeoutMinutes(minimum - 1).value).toBe(minimum);
     expect(resolveHoldTimeoutMinutes(maximum + 1).value).toBe(maximum);
+  });
+});
+
+describe('resolveHoldAccessoryType', () => {
+  it('defaults to switch when unset, so an existing install keeps the accessory it was set up with', () => {
+    const result = resolveHoldAccessoryType(undefined);
+    expect(result.value).toBe('switch');
+    expect(result.warning).toBeUndefined();
+  });
+
+  it.each(['switch', 'outlet'])('accepts %s', type => {
+    const result = resolveHoldAccessoryType(type);
+    expect(result.value).toBe(type);
+    expect(result.warning).toBeUndefined();
+  });
+
+  it('accepts a value with surrounding whitespace and mixed case', () => {
+    expect(resolveHoldAccessoryType('  Outlet ').value).toBe('outlet');
+  });
+
+  it.each([
+    ['an unknown service name', 'lightbulb'],
+    ['a non-string', 42],
+    ['null', null],
+  ])('falls back to switch and warns for %s', (_label, raw) => {
+    const result = resolveHoldAccessoryType(raw);
+    expect(result.value).toBe('switch');
+    expect(result.warning).toContain('Invalid holdAccessoryType');
+  });
+});
+
+describe('holdAccessoryType stays in sync with config.schema.json', () => {
+  const props = schema.schema.properties.sensors.items.properties;
+
+  it('declares the same default as the resolver', () => {
+    expect(props.holdAccessoryType.default).toBe(resolveHoldAccessoryType(undefined).value);
+  });
+
+  it('offers exactly the values the resolver accepts', () => {
+    const schemaValues = props.holdAccessoryType.oneOf.flatMap(o => o.enum);
+    expect(schemaValues).toEqual(['switch', 'outlet']);
+    for (const value of schemaValues) {
+      expect(resolveHoldAccessoryType(value).warning).toBeUndefined();
+    }
   });
 });

@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import pkg from '../package.json';
 import { HOLD_NAME_SUFFIX, SCALED_NAME_SUFFIX, SWITCHBOT_API_BASE, SWITCHBOT_API_TIMEOUT_MS } from './settings';
 import { SwitchBotDiscomfortIndexPlatform } from './platform';
-import { buildSwitchBotAuthHeaders, calculateDiscomfortIndex, isSensorConfig, isValidDeviceId, resolveHoldTimeoutMinutes, resolveOffset, resolveScale, resolveUpdateInterval, type SensorConfig } from './utils';
+import { buildSwitchBotAuthHeaders, calculateDiscomfortIndex, isSensorConfig, isValidDeviceId, resolveHoldAccessoryType, resolveHoldTimeoutMinutes, resolveOffset, resolveScale, resolveUpdateInterval, type SensorConfig } from './utils';
 
 export type { SensorConfig } from './utils';
 
@@ -123,18 +123,30 @@ export class DiscomfortIndexAccessory {
     }
   }
 
-  // Configures the Hold accessory: a Switch that, while on, pins the reported DI.
+  // Configures the Hold accessory: a Switch or an Outlet that, while on, pins the reported DI. Both
+  // service types carry only an `On` characteristic, so the choice changes nothing but how the Home app
+  // presents and groups the accessory.
   private setupHoldService(accessory: PlatformAccessory): void {
     const displayName = this.sensor.name + HOLD_NAME_SUFFIX;
 
-    accessory.getService(this.platform.Service.AccessoryInformation)!
-      .setCharacteristic(this.platform.Characteristic.Manufacturer, 'SwitchBot')
-      .setCharacteristic(this.platform.Characteristic.Model, pkg.displayName)
-      .setCharacteristic(this.platform.Characteristic.FirmwareRevision, pkg.version)
-      .setCharacteristic(this.platform.Characteristic.SerialNumber, `${this.sensor.deviceId}-hold`);
+    this.setupAccessoryInformation(accessory, `${this.sensor.deviceId}-hold`);
 
-    const service = accessory.getService(this.platform.Service.Switch)
-      || accessory.addService(this.platform.Service.Switch);
+    const { value: accessoryType, warning: typeWarning } = resolveHoldAccessoryType(this.sensor.holdAccessoryType);
+    if (typeWarning) {
+      this.platform.log.warn(`[${displayName}] ${typeWarning}`);
+    }
+    const wanted = accessoryType === 'outlet' ? this.platform.Service.Outlet : this.platform.Service.Switch;
+    const other = accessoryType === 'outlet' ? this.platform.Service.Switch : this.platform.Service.Outlet;
+
+    // The Hold accessory keeps its UUID when the type changes, so a cached accessory still carries the
+    // service of the previous type. Left in place it would surface as a second button on the same tile.
+    const staleService = accessory.getService(other);
+    if (staleService) {
+      this.platform.log.info(`[${displayName}] Switching the Hold accessory to a ${accessoryType}.`);
+      accessory.removeService(staleService);
+    }
+
+    const service = accessory.getService(wanted) || accessory.addService(wanted);
 
     const { value: timeoutMinutes, warning } = resolveHoldTimeoutMinutes(this.sensor.holdTimeoutMinutes);
     if (warning) {
@@ -147,7 +159,7 @@ export class DiscomfortIndexAccessory {
       .onGet(() => this.held)
       .onSet(value => this.setHold(Boolean(value)));
 
-    // Homebridge restores cached characteristic values on startup, so a Switch left on before a restart
+    // Homebridge restores cached characteristic values on startup, so a Hold left on before a restart
     // would come back on while this freshly constructed handler has Hold disengaged. Pushing off here
     // keeps the visible switch in step with the handler that actually owns the state. The same applies
     // without a restart: a config reload builds a new handler but reuses the cached accessory.

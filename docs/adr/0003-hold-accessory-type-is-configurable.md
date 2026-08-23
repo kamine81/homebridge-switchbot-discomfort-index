@@ -1,0 +1,39 @@
+# The Hold accessory's service type is configurable
+
+Hold was first shipped as a `Switch`. The service is an arbitrary carrier: Hold needs exactly one
+`On` characteristic, and both `Switch` and `Outlet` provide it as their only required characteristic
+(`OutletInUse` is optional in the HAP-NodeJS build this plugin depends on). Which of the two is
+better is a question about the Home app — how the accessory is iconified, where it lands in the
+status summary, and how it groups with the room's other tiles — not about behaviour. That makes it
+an operator preference, so `holdAccessoryType` (`switch` | `outlet`) selects it per sensor.
+
+**The default is `switch`**, matching what installs predating this option already have. Defaulting to
+`outlet` would silently swap the service on an accessory that HomeKit automations may already
+reference.
+
+An unrecognised value warns and falls back to `switch` rather than rejecting the sensor, consistent
+with how `scale` / `offset` / `holdTimeoutMinutes` are handled: a typo must not make a sensor
+disappear.
+
+## Consequences
+
+The Hold accessory's UUID is derived from the deviceId alone, so it is unchanged by the type. A
+cached accessory therefore comes back carrying the service of the *previous* type, and simply adding
+the new one would leave two buttons on the same tile. `setupHoldService()` removes the other type's
+service before adding the wanted one.
+
+Removing a service from a paired accessory breaks anything that referenced it. **Any automation,
+scene, or shortcut pointing at the old Hold button must be re-created after changing the type.**
+Since automations are the entire reason Hold exists, this is stated in the README rather than left to
+be discovered.
+
+## Considered options
+
+**A distinct UUID per type**, so a change unregisters one accessory and registers another. Rejected:
+it avoids mutating service topology, but the new accessory loses its room and name assignment as
+well, which is strictly worse than the single-UUID swap — and it breaks the same automations either
+way.
+
+**Mirroring `held` into `OutletInUse`.** Not implemented. It is optional in this HAP-NodeJS build, so
+`Outlet` is satisfied by `On` alone. If the Home app turns out to render an Outlet poorly without it,
+add it then.
