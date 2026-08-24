@@ -17,6 +17,18 @@ disappear.
 
 ## Consequences
 
+The field is marked `required` in `config.schema.json` even though the plugin treats it as optional.
+The Homebridge UI's form library prepends a `None` option (value `null`) to every select that is not
+required — `buildTitleMap` in `@ng-formworks/core` does this unconditionally. There is no such thing
+as "no Hold accessory type", so the option is meaningless, and picking it wrote a `null` that
+`isSensorConfig` rejected, dropping the entire sensor. `required` removes the option; `null` is
+additionally accepted and read as "unset", for configs saved before that.
+
+Marking it required means the UI always writes a value, including for operators who never enabled
+Hold. The "set but enableHold is not enabled" warning therefore fires on a value's *effect*, not its
+presence: a field left at its default is not worth a warning, because nothing the operator could
+notice is being ignored.
+
 The Hold accessory's UUID is derived from the deviceId alone, so it is unchanged by the type. A
 cached accessory therefore comes back carrying the service of the *previous* type, and simply adding
 the new one would leave two buttons on the same tile. `setupHoldService()` removes the other type's

@@ -334,7 +334,7 @@ describe('resolveHoldAccessoryType', () => {
   it.each([
     ['an unknown service name', 'lightbulb'],
     ['a non-string', 42],
-    ['null', null],
+    ['an empty string', ''],
   ])('falls back to switch and warns for %s', (_label, raw) => {
     const result = resolveHoldAccessoryType(raw);
     expect(result.value).toBe('switch');
@@ -349,11 +349,33 @@ describe('holdAccessoryType stays in sync with config.schema.json', () => {
     expect(props.holdAccessoryType.default).toBe(resolveHoldAccessoryType(undefined).value);
   });
 
+  // A non-required select gets a "None" option (value null) prepended by the Homebridge UI's form
+  // library. There is no such thing as "no Hold accessory type" - the field always has a default -
+  // so the option is meaningless and marking the field required is what removes it.
+  it('is marked required so the UI does not offer a meaningless None option', () => {
+    expect(props.holdAccessoryType.required).toBe(true);
+  });
+
   it('offers exactly the values the resolver accepts', () => {
     const schemaValues = props.holdAccessoryType.oneOf.flatMap(o => o.enum);
     expect(schemaValues).toEqual(['switch', 'outlet']);
     for (const value of schemaValues) {
       expect(resolveHoldAccessoryType(value).warning).toBeUndefined();
     }
+  });
+});
+
+// The Homebridge UI prepends a "None" option (value null) to every non-required select, so a config
+// saved before holdAccessoryType was marked required can carry an explicit null. Treating it as
+// invalid would make isSensorConfig reject the whole sensor over a field with a perfectly good default.
+describe('holdAccessoryType tolerates an explicit null', () => {
+  it('keeps the sensor valid', () => {
+    expect(isSensorConfig({ name: 'a', deviceId: 'AABBCCDDEEFF', holdAccessoryType: null })).toBe(true);
+  });
+
+  it('resolves null to the default without warning', () => {
+    const result = resolveHoldAccessoryType(null);
+    expect(result.value).toBe('switch');
+    expect(result.warning).toBeUndefined();
   });
 });

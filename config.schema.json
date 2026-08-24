@@ -80,6 +80,7 @@
             "holdAccessoryType": {
               "title": "Hold accessory type",
               "type": "string",
+              "required": true,
               "default": "switch",
               "oneOf": [
                 {

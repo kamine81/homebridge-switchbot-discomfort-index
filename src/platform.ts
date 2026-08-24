@@ -10,7 +10,7 @@ import {
 
 import { HOLD_NAME_SUFFIX, HOLD_UUID_PREFIX, PLATFORM_NAME, PLUGIN_NAME, SCALED_NAME_SUFFIX, SCALED_UUID_PREFIX, UUID_PREFIX } from './settings';
 import { DiscomfortIndexAccessory } from './platformAccessory';
-import { isValidDeviceId, isSensorConfig, isValidToken, type SensorConfig } from './utils';
+import { DEFAULT_HOLD_ACCESSORY_TYPE, DEFAULT_HOLD_TIMEOUT_MINUTES, isValidDeviceId, isSensorConfig, isValidToken, resolveHoldAccessoryType, resolveHoldTimeoutMinutes, type SensorConfig } from './utils';
 
 export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
   public readonly Service: typeof Service;
@@ -99,16 +99,23 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
         const holdUuid = this.api.hap.uuid.generate(`${HOLD_UUID_PREFIX}${sensor.deviceId}`);
         validUuids.add(holdUuid);
         holdAccessory = this.resolveAccessory(holdUuid, sensor.name + HOLD_NAME_SUFFIX, sensor);
-      } else if (sensor.holdTimeoutMinutes !== undefined || sensor.holdAccessoryType !== undefined) {
-        // These only take effect on the hold accessory; without enableHold they are ignored.
+      } else {
+        // These only take effect on the hold accessory; without enableHold they are ignored. Warn only
+        // about values that would actually have changed something: the Homebridge UI writes every
+        // field's default into config.json, so warning on mere presence would fire for operators who
+        // never touched Hold at all.
         const ignored = [
-          sensor.holdTimeoutMinutes !== undefined ? 'holdTimeoutMinutes' : undefined,
-          sensor.holdAccessoryType !== undefined ? 'holdAccessoryType' : undefined,
+          resolveHoldTimeoutMinutes(sensor.holdTimeoutMinutes).value !== DEFAULT_HOLD_TIMEOUT_MINUTES
+            ? 'holdTimeoutMinutes' : undefined,
+          resolveHoldAccessoryType(sensor.holdAccessoryType).value !== DEFAULT_HOLD_ACCESSORY_TYPE
+            ? 'holdAccessoryType' : undefined,
         ].filter((f): f is string => f !== undefined);
-        this.log.warn(
-          `[${sensor.name}] ${ignored.join('/')} ${ignored.length === 1 ? 'is' : 'are'} set but enableHold `
-          + `is not enabled; ${ignored.length === 1 ? 'it' : 'they'} will be ignored.`,
-        );
+        if (ignored.length > 0) {
+          this.log.warn(
+            `[${sensor.name}] ${ignored.join('/')} ${ignored.length === 1 ? 'is' : 'are'} set but enableHold `
+            + `is not enabled; ${ignored.length === 1 ? 'it' : 'they'} will be ignored.`,
+          );
+        }
       }
 
       // One handler per device drives every accessory from a single API poll. It is keyed by the

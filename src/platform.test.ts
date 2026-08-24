@@ -804,6 +804,26 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
     harness.triggerShutdown();
   });
 
+  // The Homebridge UI writes every field's default into config.json, so a user who never touched Hold
+  // still ends up with holdAccessoryType/holdTimeoutMinutes present. Warning about those would be pure
+  // noise: nothing is being ignored that the operator could notice.
+  it.each([
+    ['holdAccessoryType', { holdAccessoryType: 'switch' }],
+    ['holdTimeoutMinutes', { holdTimeoutMinutes: 30 }],
+  ])('stays quiet when %s is left at its default and enableHold is off', (_label, extra) => {
+    const harness = createHarness();
+    const config = makeConfig([{ ...VALID_SENSOR_A, ...extra }]);
+
+    new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+
+    expect(harness.log.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('enableHold is not enabled'),
+    );
+
+    harness.triggerShutdown();
+  });
+
   it('removes the Hold accessory when enableHold is toggled off', () => {
     const harness = createHarness();
     const sensor: SensorConfig = { ...VALID_SENSOR_A, enableHold: true };

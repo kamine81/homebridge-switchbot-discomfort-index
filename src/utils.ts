@@ -29,8 +29,9 @@ export interface SensorConfig {
   holdTimeoutMinutes?: number;
   // Kept as a plain string rather than HoldAccessoryType for the same reason scale/offset are kept
   // loose: a typo must warn and fall back, not drop the whole sensor. Narrowed by
-  // resolveHoldAccessoryType.
-  holdAccessoryType?: string;
+  // resolveHoldAccessoryType. `null` is admitted because the Homebridge UI writes it for a "None"
+  // selection, and a sensor must not disappear over a field that has a perfectly good default.
+  holdAccessoryType?: string | null;
 }
 
 export function isSensorConfig(v: unknown): v is SensorConfig {
@@ -45,7 +46,8 @@ export function isSensorConfig(v: unknown): v is SensorConfig {
     (obj.offset === undefined || typeof obj.offset === 'number') &&
     (obj.enableHold === undefined || typeof obj.enableHold === 'boolean') &&
     (obj.holdTimeoutMinutes === undefined || typeof obj.holdTimeoutMinutes === 'number') &&
-    (obj.holdAccessoryType === undefined || typeof obj.holdAccessoryType === 'string')
+    (obj.holdAccessoryType === undefined || obj.holdAccessoryType === null
+      || typeof obj.holdAccessoryType === 'string')
   );
 }
 
@@ -172,7 +174,7 @@ export function buildSwitchBotAuthHeaders(
 // (minimum/maximum/default). utils.test.ts asserts they match the schema to catch drift.
 const MIN_HOLD_TIMEOUT_MINUTES = 1;
 const MAX_HOLD_TIMEOUT_MINUTES = 240;
-const DEFAULT_HOLD_TIMEOUT_MINUTES = 30;
+export const DEFAULT_HOLD_TIMEOUT_MINUTES = 30;
 
 // Resolves how long Hold stays engaged before releasing itself. The timeout is a failsafe: a Hold left
 // on would pin the reported DI indefinitely while the sensor still looks healthy, so the upper bound is
@@ -211,7 +213,7 @@ export type HoldAccessoryType = 'switch' | 'outlet';
 // Keep this list and the default in sync with the `holdAccessoryType` enum in config.schema.json.
 // utils.test.ts asserts they match to catch drift.
 const HOLD_ACCESSORY_TYPES: readonly HoldAccessoryType[] = ['switch', 'outlet'];
-const DEFAULT_HOLD_ACCESSORY_TYPE: HoldAccessoryType = 'switch';
+export const DEFAULT_HOLD_ACCESSORY_TYPE: HoldAccessoryType = 'switch';
 
 // Resolves the Hold accessory's service type. The default is 'switch' because that is what installs
 // predating this option already have: defaulting to anything else would silently swap the service on an
@@ -219,7 +221,10 @@ const DEFAULT_HOLD_ACCESSORY_TYPE: HoldAccessoryType = 'switch';
 export function resolveHoldAccessoryType(
   raw: unknown,
 ): Readonly<{ value: HoldAccessoryType; warning?: string }> {
-  if (raw === undefined) return { value: DEFAULT_HOLD_ACCESSORY_TYPE };
+  // null is what the Homebridge UI stores for a "None" selection, which it offers on any select that
+  // is not marked required. The schema marks this field required so the option is gone, but a config
+  // saved before that can still carry a null; it means "unset", not "invalid".
+  if (raw === undefined || raw === null) return { value: DEFAULT_HOLD_ACCESSORY_TYPE };
 
   const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : undefined;
   if (normalized !== undefined && (HOLD_ACCESSORY_TYPES as readonly string[]).includes(normalized)) {
