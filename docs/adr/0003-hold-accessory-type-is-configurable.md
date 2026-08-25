@@ -39,12 +39,18 @@ scene, or shortcut pointing at the old Hold button must be re-created after chan
 Since automations are the entire reason Hold exists, this is stated in the README rather than left to
 be discovered.
 
+Whether removing a service from an *already paired* accessory actually takes effect is a HomeKit
+question no unit test can answer: the suite can only assert that `removeService` was called with the
+right service. It was verified on device (Homebridge on a Raspberry Pi, Home app on iOS) that after
+switching a paired Hold accessory from `Switch` to `Outlet`, the tile carries exactly one control.
+The removed service leaves no ghost, so the swap does not need an unregister/register cycle.
+
 ## Considered options
 
 **A distinct UUID per type**, so a change unregisters one accessory and registers another. Rejected:
 it avoids mutating service topology, but the new accessory loses its room and name assignment as
 well, which is strictly worse than the single-UUID swap — and it breaks the same automations either
-way.
+way. This was the fallback had the paired-accessory check above failed; it did not.
 
 **Mirroring `held` into `OutletInUse`.** Not implemented. It is optional in this HAP-NodeJS build, so
 `Outlet` is satisfied by `On` alone. If the Home app turns out to render an Outlet poorly without it,
