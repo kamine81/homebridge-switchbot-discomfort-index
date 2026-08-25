@@ -22,7 +22,8 @@ The Homebridge UI's form library prepends a `None` option (value `null`) to ever
 required — `buildTitleMap` in `@ng-formworks/core` does this unconditionally. There is no such thing
 as "no Hold accessory type", so the option is meaningless, and picking it wrote a `null` that
 `isSensorConfig` rejected, dropping the entire sensor. `required` removes the option; `null` is
-additionally accepted and read as "unset", for configs saved before that.
+additionally accepted and read as "unset", for configs saved before that. Verified in the Homebridge
+UI: the field renders as a two-option dropdown and disappears when `enableHold` is off.
 
 Marking it required means the UI always writes a value, including for operators who never enabled
 Hold. The "set but enableHold is not enabled" warning therefore fires on a value's *effect*, not its
