@@ -72,7 +72,7 @@ Find the `deviceId` of your temperature/humidity device in the `deviceList` arra
           "offset": 60,
           "enableHold": true,
           "holdAccessoryType": "switch",
-          "holdTimeoutMinutes": 30
+          "holdTimeoutMinutes": 60
         }
       ]
     }
@@ -93,7 +93,7 @@ Find the `deviceId` of your temperature/humidity device in the `deviceList` arra
 | `sensors[].offset`         | DI baseline subtracted before scaling (default 0, min 0, max 150)                         |
 | `sensors[].enableHold`     | Add an accessory that pins the reported DI while on (default `false`)                     |
 | `sensors[].holdAccessoryType` | HomeKit service used for the Hold accessory: `switch` or `outlet` (default `switch`)   |
-| `sensors[].holdTimeoutMinutes` | How long Hold stays engaged before releasing itself (default 30, min 1, max 240)      |
+| `sensors[].holdTimeoutMinutes` | How long Hold stays engaged before releasing itself (default 60, min 1, max 240)      |
 
 ### Finer automation thresholds with a scaled accessory
 

@@ -809,7 +809,7 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
   // noise: nothing is being ignored that the operator could notice.
   it.each([
     ['holdAccessoryType', { holdAccessoryType: 'switch' }],
-    ['holdTimeoutMinutes', { holdTimeoutMinutes: 30 }],
+    ['holdTimeoutMinutes', { holdTimeoutMinutes: 60 }],
   ])('stays quiet when %s is left at its default and enableHold is off', (_label, extra) => {
     const harness = createHarness();
     const config = makeConfig([{ ...VALID_SENSOR_A, ...extra }]);

@@ -101,10 +101,10 @@
             "holdTimeoutMinutes": {
               "title": "Hold timeout (minutes)",
               "type": "integer",
-              "default": 30,
+              "default": 60,
               "minimum": 1,
               "maximum": 240,
-              "description": "How long Hold stays engaged before releasing itself (1-240 minutes, default 30). A failsafe: a Hold left on would pin the DI indefinitely while the sensor still looks healthy."
+              "description": "How long Hold stays engaged before releasing itself (1-240 minutes, default 60). A failsafe: a Hold left on would pin the DI indefinitely while the sensor still looks healthy."
             }
           }
         }

@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
   sterilisation cycle). Polling continues while Hold is engaged, so the sensor
   never looks unresponsive and an offline sensor still reports a communication
   failure.
-- `holdTimeoutMinutes` (default 30, min 1, max 240) releases Hold by itself as a
+- `holdTimeoutMinutes` (default 60, min 1, max 240) releases Hold by itself as a
   failsafe against a Hold nobody turns off. Hold is not persisted across
   restarts.
 - `holdAccessoryType` (`switch` | `outlet`, default `switch`) selects the HomeKit

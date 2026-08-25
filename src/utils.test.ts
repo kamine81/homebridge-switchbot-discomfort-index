@@ -272,7 +272,7 @@ describe('isSensorConfig', () => {
 
 describe('resolveHoldTimeoutMinutes', () => {
   it('defaults when the value is absent', () => {
-    expect(resolveHoldTimeoutMinutes(undefined)).toEqual({ value: 30 });
+    expect(resolveHoldTimeoutMinutes(undefined)).toEqual({ value: 60 });
   });
 
   it('accepts a value inside the allowed range without warning', () => {
@@ -294,7 +294,7 @@ describe('resolveHoldTimeoutMinutes', () => {
 
   it('falls back to the default and warns on a non-finite value', () => {
     const result = resolveHoldTimeoutMinutes('soon');
-    expect(result.value).toBe(30);
+    expect(result.value).toBe(60);
     expect(result.warning).toContain('Invalid holdTimeoutMinutes');
   });
 });

@@ -174,7 +174,7 @@ export function buildSwitchBotAuthHeaders(
 // (minimum/maximum/default). utils.test.ts asserts they match the schema to catch drift.
 const MIN_HOLD_TIMEOUT_MINUTES = 1;
 const MAX_HOLD_TIMEOUT_MINUTES = 240;
-export const DEFAULT_HOLD_TIMEOUT_MINUTES = 30;
+export const DEFAULT_HOLD_TIMEOUT_MINUTES = 60;
 
 // Resolves how long Hold stays engaged before releasing itself. The timeout is a failsafe: a Hold left
 // on would pin the reported DI indefinitely while the sensor still looks healthy, so the upper bound is
