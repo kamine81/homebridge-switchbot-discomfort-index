@@ -103,11 +103,14 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
         // These only take effect on the hold accessory; without enableHold they are ignored. Warn only
         // about values that would actually have changed something: the Homebridge UI writes every
         // field's default into config.json, so warning on mere presence would fire for operators who
-        // never touched Hold at all.
+        // never touched Hold at all. An invalid value resolves to the default but carries a warning, so
+        // it counts as set: otherwise a typo would stay silent until Hold is enabled.
+        const timeout = resolveHoldTimeoutMinutes(sensor.holdTimeoutMinutes);
+        const accessoryType = resolveHoldAccessoryType(sensor.holdAccessoryType);
         const ignored = [
-          resolveHoldTimeoutMinutes(sensor.holdTimeoutMinutes).value !== DEFAULT_HOLD_TIMEOUT_MINUTES
+          timeout.value !== DEFAULT_HOLD_TIMEOUT_MINUTES || timeout.warning !== undefined
             ? 'holdTimeoutMinutes' : undefined,
-          resolveHoldAccessoryType(sensor.holdAccessoryType).value !== DEFAULT_HOLD_ACCESSORY_TYPE
+          accessoryType.value !== DEFAULT_HOLD_ACCESSORY_TYPE || accessoryType.warning !== undefined
             ? 'holdAccessoryType' : undefined,
         ].filter((f): f is string => f !== undefined);
         if (ignored.length > 0) {

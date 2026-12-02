@@ -790,6 +790,22 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
     harness.triggerShutdown();
   });
 
+  // An invalid value resolves to the default, so comparing values alone would hide the typo until
+  // the operator enables Hold.
+  it('warns about an invalid holdAccessoryType even though enableHold is off', () => {
+    const harness = createHarness();
+    const config = makeConfig([{ ...VALID_SENSOR_A, holdAccessoryType: 'outlets' }]);
+
+    new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
+    harness.triggerLaunch();
+
+    expect(harness.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('holdAccessoryType is set but enableHold is not enabled'),
+    );
+
+    harness.triggerShutdown();
+  });
+
   it('names both ignored Hold fields in a single warning', () => {
     const harness = createHarness();
     const config = makeConfig([{ ...VALID_SENSOR_A, holdTimeoutMinutes: 90, holdAccessoryType: 'outlet' }]);
