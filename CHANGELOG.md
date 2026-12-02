@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
+### Added
+
+- Support for Node.js 26 in `engines.node`, the CI matrix and `mise.toml`.
+
 ## [1.1.0] - 2026-12-02
 
 Adds an optional Hold switch per sensor. Existing configs keep working
@@ -117,7 +123,8 @@ configuration contract.
 
 - Documented policy: never log HMAC auth header values (`sign` / `Authorization`)
 
-[Unreleased]: https://github.com/kamine81/homebridge-switchbot-discomfort-index/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/kamine81/homebridge-switchbot-discomfort-index/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/kamine81/homebridge-switchbot-discomfort-index/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kamine81/homebridge-switchbot-discomfort-index/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/kamine81/homebridge-switchbot-discomfort-index/compare/v0.2.2...v1.0.0
 [0.2.2]: https://github.com/kamine81/homebridge-switchbot-discomfort-index/compare/v0.2.1...v0.2.2

@@ -1,7 +1,7 @@
 {
   "displayName": "Homebridge SwitchBot Discomfort Index",
   "name": "homebridge-switchbot-discomfort-index",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Homebridge plugin that calculates the Discomfort Index from SwitchBot temperature/humidity devices and exposes it to HomeKit.",
   "license": "Apache-2.0",
   "repository": {
@@ -14,7 +14,7 @@
   "homepage": "https://github.com/kamine81/homebridge-switchbot-discomfort-index#readme",
   "main": "dist/index.js",
   "engines": {
-    "node": "^20.19.0 || ^22.12.0 || ^24.0.0",
+    "node": "^20.19.0 || ^22.12.0 || ^24.0.0 || ^26.0.0",
     "homebridge": "^1.8.0 || ^2.0.0-beta.0"
   },
   "scripts": {
