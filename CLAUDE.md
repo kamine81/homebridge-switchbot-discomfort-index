@@ -64,4 +64,4 @@ The entry point follows the three-layer structure required by Homebridge's Dynam
 ## Config files
 
 - `config.schema.json` — Homebridge UI form schema. Keep it in sync with `config.json` fields whenever they change.
-- `engines.node` (`^20.19.0 || ^22.12.0 || ^24.0.0`) and `engines.homebridge` (`^1.8.0 || ^2.0.0-beta.0`) in `package.json` must match the CI matrix.
+- `engines.node` (`^20.19.0 || ^22.12.0 || ^24.0.0 || ^26.0.0`) and `engines.homebridge` (`^1.8.0 || ^2.0.0-beta.0`) in `package.json` must match the CI matrix.

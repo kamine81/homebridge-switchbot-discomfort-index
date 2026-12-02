@@ -13,7 +13,7 @@ npm run build
 npm test
 ```
 
-Supported Node.js versions: `^20.19.0 || ^22.12.0 || ^24.0.0`
+Supported Node.js versions: `^20.19.0 || ^22.12.0 || ^24.0.0 || ^26.0.0`
 
 ## Development commands
 

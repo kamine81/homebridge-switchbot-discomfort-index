@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- Support for Node.js 26 in `engines.node`, the CI matrix and `mise.toml`.
+
 ## [1.1.0] - 2026-12-02
 
 Adds an optional Hold switch per sensor. Existing configs keep working
