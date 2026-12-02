@@ -1,0 +1,78 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    # Check every Monday before the work week starts (JST).
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Tokyo
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore
+      include: scope
+    # Minor and patch updates are grouped; major updates arrive as individual PRs so a breaking
+    # release never blocks the rest of its group.
+    groups:
+      lint-format:
+        patterns:
+          - eslint
+          - '@eslint/js'
+          - '@typescript-eslint/eslint-plugin'
+          - '@typescript-eslint/parser'
+          - eslint-config-prettier
+          - globals
+          - prettier
+        update-types: [minor, patch]
+      test:
+        patterns:
+          - vitest
+          - '@vitest/coverage-v8'
+        update-types: [minor, patch]
+      typescript:
+        patterns:
+          - typescript
+          - '@types/node'
+        update-types: [minor, patch]
+      homebridge:
+        patterns:
+          - homebridge
+          - '@homebridge/hap-nodejs'
+        update-types: [minor, patch]
+      build-tools:
+        patterns:
+          - rimraf
+          - nodemon
+        update-types: [minor, patch]
+    # Major updates that need a decision first. Remove an entry once its migration is done.
+    ignore:
+      # TypeScript 7 migration is not done yet.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # @types/node follows the newest supported Node major; Node 26 support is not decided yet.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # vitest 5 requires Node 22+, and engines.node still includes Node 20.
+      - dependency-name: vitest
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@vitest/coverage-v8'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Tokyo
+    labels:
+      - dependencies
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns:
+          - '*'
