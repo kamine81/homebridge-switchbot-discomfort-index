@@ -13,7 +13,7 @@ npm run build
 npm test
 ```
 
-Supported Node.js versions: `^20.19.0 || ^22.12.0 || ^24.0.0 || ^26.0.0`
+Supported Node.js versions: `^22.12.0 || ^24.0.0 || ^26.0.0`
 
 ## Development commands
 
@@ -57,7 +57,7 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `ci`, `perf`, `securi
 2. Branch off `main`
 3. Confirm `npm run build && npm test && npm run lint` all pass
 4. Create a PR following `.github/PULL_REQUEST_TEMPLATE.md`
-5. Request a review once CI (Node 20/22/24/26 matrix) is green
+5. Request a review once CI (Node 22/24/26 matrix) is green
 
 ## Testing guidelines
 

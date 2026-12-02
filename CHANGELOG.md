@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Changed
+
+- Dropped support for Node.js 20, which reached end of life on 2026-04-30. `engines.node` and the CI matrix now cover Node.js 22, 24 and 26, and coverage is measured on Node.js 22. Installations still on Node.js 20 must move to Node.js 22 or newer before updating this plugin.
+- Internal: upgraded `vitest` and `@vitest/coverage-v8` to 5 (no runtime impact).
+
 ## [1.2.0] - 2026-12-02
 
 ### Added
