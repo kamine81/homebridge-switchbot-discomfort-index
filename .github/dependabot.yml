@@ -48,9 +48,6 @@ updates:
         update-types: [minor, patch]
     # Major updates that need a decision first. Remove an entry once its migration is done.
     ignore:
-      # TypeScript 7 migration is not done yet.
-      - dependency-name: typescript
-        update-types: ['version-update:semver-major']
       # @types/node follows the newest supported Node major; Node 26 support is not decided yet.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
