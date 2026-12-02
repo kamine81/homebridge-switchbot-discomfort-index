@@ -26,12 +26,12 @@ additionally accepted and read as "unset", for configs saved before that. Verifi
 UI: the field renders as a two-option dropdown and disappears when `enableHold` is off.
 
 Marking it required means the UI always writes a value, including for operators who never enabled
-Hold. The "set but enableHold is not enabled" warning therefore fires on a value's _effect_, not its
+Hold. The "set but enableHold is not enabled" warning therefore fires on a value's *effect*, not its
 presence: a field left at its default is not worth a warning, because nothing the operator could
 notice is being ignored.
 
 The Hold accessory's UUID is derived from the deviceId alone, so it is unchanged by the type. A
-cached accessory therefore comes back carrying the service of the _previous_ type, and simply adding
+cached accessory therefore comes back carrying the service of the *previous* type, and simply adding
 the new one would leave two buttons on the same tile. `setupHoldService()` removes the other type's
 service before adding the wanted one.
 
@@ -40,7 +40,7 @@ scene, or shortcut pointing at the old Hold button must be re-created after chan
 Since automations are the entire reason Hold exists, this is stated in the README rather than left to
 be discovered.
 
-Whether removing a service from an _already paired_ accessory actually takes effect is a HomeKit
+Whether removing a service from an *already paired* accessory actually takes effect is a HomeKit
 question no unit test can answer: the suite can only assert that `removeService` was called with the
 right service. It was verified on device (Homebridge on a Raspberry Pi, Home app on iOS) that after
 switching a paired Hold accessory from `Switch` to `Outlet`, the tile carries exactly one control.
