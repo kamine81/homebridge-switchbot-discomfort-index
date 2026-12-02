@@ -22,6 +22,11 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
   app's presentation differs. Changing it removes the previous service, so
   automations referencing the old Hold control must be re-created.
 
+### Changed
+
+- Internal: dependency updates now come from Dependabot instead of Renovate,
+  and development dependencies and CI actions were updated (no runtime impact)
+
 ## [1.0.0] - 2026-07-11
 
 First stable release. No functional changes since 0.2.2 — the plugin has been
