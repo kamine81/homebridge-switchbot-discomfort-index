@@ -8,9 +8,26 @@ import {
   Service,
 } from 'homebridge';
 
-import { HOLD_NAME_SUFFIX, HOLD_UUID_PREFIX, PLATFORM_NAME, PLUGIN_NAME, SCALED_NAME_SUFFIX, SCALED_UUID_PREFIX, UUID_PREFIX } from './settings';
+import {
+  HOLD_NAME_SUFFIX,
+  HOLD_UUID_PREFIX,
+  PLATFORM_NAME,
+  PLUGIN_NAME,
+  SCALED_NAME_SUFFIX,
+  SCALED_UUID_PREFIX,
+  UUID_PREFIX,
+} from './settings';
 import { DiscomfortIndexAccessory } from './platformAccessory';
-import { DEFAULT_HOLD_ACCESSORY_TYPE, DEFAULT_HOLD_TIMEOUT_MINUTES, isValidDeviceId, isSensorConfig, isValidToken, resolveHoldAccessoryType, resolveHoldTimeoutMinutes, type SensorConfig } from './utils';
+import {
+  DEFAULT_HOLD_ACCESSORY_TYPE,
+  DEFAULT_HOLD_TIMEOUT_MINUTES,
+  isValidDeviceId,
+  isSensorConfig,
+  isValidToken,
+  resolveHoldAccessoryType,
+  resolveHoldTimeoutMinutes,
+  type SensorConfig,
+} from './utils';
 
 export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
   public readonly Service: typeof Service;
@@ -84,7 +101,11 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
       if (sensor.enableScale) {
         const scaledUuid = this.api.hap.uuid.generate(`${SCALED_UUID_PREFIX}${sensor.deviceId}`);
         validUuids.add(scaledUuid);
-        scaledAccessory = this.resolveAccessory(scaledUuid, sensor.name + SCALED_NAME_SUFFIX, sensor);
+        scaledAccessory = this.resolveAccessory(
+          scaledUuid,
+          sensor.name + SCALED_NAME_SUFFIX,
+          sensor,
+        );
       } else if (sensor.scale !== undefined || sensor.offset !== undefined) {
         // scale/offset only take effect on the scaled accessory; without enableScale they are ignored.
         this.log.warn(
@@ -109,14 +130,16 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
         const accessoryType = resolveHoldAccessoryType(sensor.holdAccessoryType);
         const ignored = [
           timeout.value !== DEFAULT_HOLD_TIMEOUT_MINUTES || timeout.warning !== undefined
-            ? 'holdTimeoutMinutes' : undefined,
+            ? 'holdTimeoutMinutes'
+            : undefined,
           accessoryType.value !== DEFAULT_HOLD_ACCESSORY_TYPE || accessoryType.warning !== undefined
-            ? 'holdAccessoryType' : undefined,
+            ? 'holdAccessoryType'
+            : undefined,
         ].filter((f): f is string => f !== undefined);
         if (ignored.length > 0) {
           this.log.warn(
-            `[${sensor.name}] ${ignored.join('/')} ${ignored.length === 1 ? 'is' : 'are'} set but enableHold `
-            + `is not enabled; ${ignored.length === 1 ? 'it' : 'they'} will be ignored.`,
+            `[${sensor.name}] ${ignored.join('/')} ${ignored.length === 1 ? 'is' : 'are'} set but enableHold ` +
+              `is not enabled; ${ignored.length === 1 ? 'it' : 'they'} will be ignored.`,
           );
         }
       }
@@ -124,13 +147,20 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
       // One handler per device drives every accessory from a single API poll. It is keyed by the
       // base UUID; stop any previous handler before replacing it to avoid leaking its timer.
       this.handlers.get(baseUuid)?.stop();
-      const handler = new DiscomfortIndexAccessory(this, baseAccessory, token, secret, scaledAccessory, holdAccessory);
+      const handler = new DiscomfortIndexAccessory(
+        this,
+        baseAccessory,
+        token,
+        secret,
+        scaledAccessory,
+        holdAccessory,
+      );
       this.handlers.set(baseUuid, handler);
       this.scheduleStart(handler, sensor.name, startIndex * 200);
       startIndex++;
     }
 
-    const stale = this.accessories.filter(a => !validUuids.has(a.UUID));
+    const stale = this.accessories.filter((a) => !validUuids.has(a.UUID));
     if (stale.length > 0) {
       this.log.info(`Removing ${stale.length} stale accessor${stale.length === 1 ? 'y' : 'ies'}.`);
       // Stale entries are usually only restored from cache (no handler), but stop() is called
@@ -144,8 +174,12 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
   }
 
   // Returns the accessory for a UUID, reusing a cached/registered one or registering a new one.
-  private resolveAccessory(uuid: string, displayName: string, sensor: SensorConfig): PlatformAccessory {
-    const existing = this.accessories.find(a => a.UUID === uuid);
+  private resolveAccessory(
+    uuid: string,
+    displayName: string,
+    sensor: SensorConfig,
+  ): PlatformAccessory {
+    const existing = this.accessories.find((a) => a.UUID === uuid);
     if (existing) {
       this.log.info('Reconfiguring existing accessory:', existing.displayName);
       existing.context.sensor = sensor;
@@ -160,9 +194,13 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
     return accessory;
   }
 
-  private scheduleStart(handler: DiscomfortIndexAccessory, displayName: string, delay: number): void {
+  private scheduleStart(
+    handler: DiscomfortIndexAccessory,
+    displayName: string,
+    delay: number,
+  ): void {
     setTimeout(() => {
-      handler.start().catch(err => {
+      handler.start().catch((err) => {
         const message = err instanceof Error ? err.message : String(err);
         this.log.error(`[${displayName}] Handler failed to start: ${message}`);
       });

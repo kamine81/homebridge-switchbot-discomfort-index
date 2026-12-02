@@ -38,16 +38,19 @@ export function isSensorConfig(v: unknown): v is SensorConfig {
   if (typeof v !== 'object' || v === null) return false;
   const obj = v as Record<string, unknown>;
   return (
-    typeof obj.name === 'string' && obj.name.length > 0 &&
-    typeof obj.deviceId === 'string' && obj.deviceId.length > 0 &&
+    typeof obj.name === 'string' &&
+    obj.name.length > 0 &&
+    typeof obj.deviceId === 'string' &&
+    obj.deviceId.length > 0 &&
     (obj.updateInterval === undefined || typeof obj.updateInterval === 'number') &&
     (obj.enableScale === undefined || typeof obj.enableScale === 'boolean') &&
     (obj.scale === undefined || typeof obj.scale === 'number') &&
     (obj.offset === undefined || typeof obj.offset === 'number') &&
     (obj.enableHold === undefined || typeof obj.enableHold === 'boolean') &&
     (obj.holdTimeoutMinutes === undefined || typeof obj.holdTimeoutMinutes === 'number') &&
-    (obj.holdAccessoryType === undefined || obj.holdAccessoryType === null
-      || typeof obj.holdAccessoryType === 'string')
+    (obj.holdAccessoryType === undefined ||
+      obj.holdAccessoryType === null ||
+      typeof obj.holdAccessoryType === 'string')
   );
 }
 
@@ -81,7 +84,8 @@ export function resolveUpdateInterval(raw: unknown): Readonly<ResolvedValue> {
 
   const parts: string[] = [];
   if (!Number.isInteger(num)) parts.push(`rounded from ${num} to ${rounded}`);
-  if (clamped !== rounded) parts.push(`clamped to ${clamped === MIN_INTERVAL ? 'minimum' : 'maximum'} ${clamped}`);
+  if (clamped !== rounded)
+    parts.push(`clamped to ${clamped === MIN_INTERVAL ? 'minimum' : 'maximum'} ${clamped}`);
 
   return { value: clamped, warning: `updateInterval ${parts.join(', ')}.` };
 }
@@ -200,7 +204,9 @@ export function resolveHoldTimeoutMinutes(raw: unknown): Readonly<ResolvedValue>
   const parts: string[] = [];
   if (!Number.isInteger(num)) parts.push(`rounded from ${num} to ${rounded}`);
   if (clamped !== rounded) {
-    parts.push(`clamped to ${clamped === MIN_HOLD_TIMEOUT_MINUTES ? 'minimum' : 'maximum'} ${clamped}`);
+    parts.push(
+      `clamped to ${clamped === MIN_HOLD_TIMEOUT_MINUTES ? 'minimum' : 'maximum'} ${clamped}`,
+    );
   }
 
   return { value: clamped, warning: `holdTimeoutMinutes ${parts.join(', ')}.` };
@@ -227,13 +233,17 @@ export function resolveHoldAccessoryType(
   if (raw === undefined || raw === null) return { value: DEFAULT_HOLD_ACCESSORY_TYPE };
 
   const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : undefined;
-  if (normalized !== undefined && (HOLD_ACCESSORY_TYPES as readonly string[]).includes(normalized)) {
+  if (
+    normalized !== undefined &&
+    (HOLD_ACCESSORY_TYPES as readonly string[]).includes(normalized)
+  ) {
     return { value: normalized as HoldAccessoryType };
   }
 
   return {
     value: DEFAULT_HOLD_ACCESSORY_TYPE,
-    warning: `Invalid holdAccessoryType value (${String(raw)}). Expected one of ${HOLD_ACCESSORY_TYPES.join(', ')}. `
-      + `Using ${DEFAULT_HOLD_ACCESSORY_TYPE}.`,
+    warning:
+      `Invalid holdAccessoryType value (${String(raw)}). Expected one of ${HOLD_ACCESSORY_TYPES.join(', ')}. ` +
+      `Using ${DEFAULT_HOLD_ACCESSORY_TYPE}.`,
   };
 }

@@ -80,20 +80,20 @@ Find the `deviceId` of your temperature/humidity device in the `deviceList` arra
 }
 ```
 
-| Field                      | Description                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| `name`                     | Platform display name                                                                     |
-| `token`                    | SwitchBot OpenAPI token                                                                   |
-| `secret`                   | SwitchBot OpenAPI secret                                                                  |
-| `sensors[].name`           | Name shown in HomeKit                                                                     |
-| `sensors[].deviceId`       | 12-digit hex device ID                                                                    |
-| `sensors[].updateInterval` | Polling interval in seconds (default 60, min 30, max 3600)                                |
-| `sensors[].enableScale`    | Add a separate scaled accessory for finer triggers (default `false`)                      |
-| `sensors[].scale`          | Factor multiplied with `(DI − offset)` on the scaled accessory (default 2, min 1, max 10) |
-| `sensors[].offset`         | DI baseline subtracted before scaling (default 0, min 0, max 150)                         |
-| `sensors[].enableHold`     | Add an accessory that pins the reported DI while on (default `false`)                     |
-| `sensors[].holdAccessoryType` | HomeKit service used for the Hold accessory: `switch` or `outlet` (default `switch`)   |
-| `sensors[].holdTimeoutMinutes` | How long Hold stays engaged before releasing itself (default 60, min 1, max 240)      |
+| Field                          | Description                                                                               |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| `name`                         | Platform display name                                                                     |
+| `token`                        | SwitchBot OpenAPI token                                                                   |
+| `secret`                       | SwitchBot OpenAPI secret                                                                  |
+| `sensors[].name`               | Name shown in HomeKit                                                                     |
+| `sensors[].deviceId`           | 12-digit hex device ID                                                                    |
+| `sensors[].updateInterval`     | Polling interval in seconds (default 60, min 30, max 3600)                                |
+| `sensors[].enableScale`        | Add a separate scaled accessory for finer triggers (default `false`)                      |
+| `sensors[].scale`              | Factor multiplied with `(DI − offset)` on the scaled accessory (default 2, min 1, max 10) |
+| `sensors[].offset`             | DI baseline subtracted before scaling (default 0, min 0, max 150)                         |
+| `sensors[].enableHold`         | Add an accessory that pins the reported DI while on (default `false`)                     |
+| `sensors[].holdAccessoryType`  | HomeKit service used for the Hold accessory: `switch` or `outlet` (default `switch`)      |
+| `sensors[].holdTimeoutMinutes` | How long Hold stays engaged before releasing itself (default 60, min 1, max 240)          |
 
 ### Finer automation thresholds with a scaled accessory
 

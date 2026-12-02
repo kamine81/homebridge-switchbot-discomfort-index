@@ -74,8 +74,14 @@ describe('resolveUpdateInterval', () => {
   });
 
   it('returns default 60 with a warning for non-finite values (NaN, Infinity, string)', () => {
-    expect(resolveUpdateInterval(NaN)).toMatchObject({ value: 60, warning: expect.stringContaining('Invalid') });
-    expect(resolveUpdateInterval(Infinity)).toMatchObject({ value: 60, warning: expect.any(String) });
+    expect(resolveUpdateInterval(NaN)).toMatchObject({
+      value: 60,
+      warning: expect.stringContaining('Invalid'),
+    });
+    expect(resolveUpdateInterval(Infinity)).toMatchObject({
+      value: 60,
+      warning: expect.any(String),
+    });
     expect(resolveUpdateInterval('60')).toMatchObject({ value: 60, warning: expect.any(String) });
     expect(resolveUpdateInterval(null)).toMatchObject({ value: 60, warning: expect.any(String) });
   });
@@ -118,7 +124,10 @@ describe('resolveScale', () => {
   });
 
   it('returns default 2 with a warning for non-finite values (NaN, Infinity, string, null)', () => {
-    expect(resolveScale(NaN)).toMatchObject({ value: 2, warning: expect.stringContaining('Invalid') });
+    expect(resolveScale(NaN)).toMatchObject({
+      value: 2,
+      warning: expect.stringContaining('Invalid'),
+    });
     expect(resolveScale(Infinity)).toMatchObject({ value: 2, warning: expect.any(String) });
     expect(resolveScale('2')).toMatchObject({ value: 2, warning: expect.any(String) });
     expect(resolveScale(null)).toMatchObject({ value: 2, warning: expect.any(String) });
@@ -150,7 +159,10 @@ describe('resolveOffset', () => {
   });
 
   it('returns default 0 with a warning for non-finite values (NaN, Infinity, string, null)', () => {
-    expect(resolveOffset(NaN)).toMatchObject({ value: 0, warning: expect.stringContaining('Invalid') });
+    expect(resolveOffset(NaN)).toMatchObject({
+      value: 0,
+      warning: expect.stringContaining('Invalid'),
+    });
     expect(resolveOffset(Infinity)).toMatchObject({ value: 0, warning: expect.any(String) });
     expect(resolveOffset('60')).toMatchObject({ value: 0, warning: expect.any(String) });
     expect(resolveOffset(null)).toMatchObject({ value: 0, warning: expect.any(String) });
@@ -225,7 +237,9 @@ describe('isSensorConfig', () => {
   });
 
   it('returns true when updateInterval is a number', () => {
-    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', updateInterval: 60 })).toBe(true);
+    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', updateInterval: 60 })).toBe(
+      true,
+    );
   });
 
   it('returns false when name is missing', () => {
@@ -241,12 +255,24 @@ describe('isSensorConfig', () => {
   });
 
   it('returns false when updateInterval is a string', () => {
-    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', updateInterval: '60' })).toBe(false);
+    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', updateInterval: '60' })).toBe(
+      false,
+    );
   });
 
   it('returns true when enableScale, scale and offset are valid', () => {
-    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', enableScale: true, scale: 2, offset: 60 })).toBe(true);
-    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', enableScale: false })).toBe(true);
+    expect(
+      isSensorConfig({
+        name: 'Room',
+        deviceId: 'AABBCCDDEEFF',
+        enableScale: true,
+        scale: 2,
+        offset: 60,
+      }),
+    ).toBe(true);
+    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', enableScale: false })).toBe(
+      true,
+    );
   });
 
   it('returns false when scale is a string', () => {
@@ -258,7 +284,9 @@ describe('isSensorConfig', () => {
   });
 
   it('returns false when enableScale is a string', () => {
-    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', enableScale: 'true' })).toBe(false);
+    expect(isSensorConfig({ name: 'Room', deviceId: 'AABBCCDDEEFF', enableScale: 'true' })).toBe(
+      false,
+    );
   });
 
   it('returns false for null', () => {
@@ -321,7 +349,7 @@ describe('resolveHoldAccessoryType', () => {
     expect(result.warning).toBeUndefined();
   });
 
-  it.each(['switch', 'outlet'])('accepts %s', type => {
+  it.each(['switch', 'outlet'])('accepts %s', (type) => {
     const result = resolveHoldAccessoryType(type);
     expect(result.value).toBe(type);
     expect(result.warning).toBeUndefined();
@@ -357,7 +385,7 @@ describe('holdAccessoryType stays in sync with config.schema.json', () => {
   });
 
   it('offers exactly the values the resolver accepts', () => {
-    const schemaValues = props.holdAccessoryType.oneOf.flatMap(o => o.enum);
+    const schemaValues = props.holdAccessoryType.oneOf.flatMap((o) => o.enum);
     expect(schemaValues).toEqual(['switch', 'outlet']);
     for (const value of schemaValues) {
       expect(resolveHoldAccessoryType(value).warning).toBeUndefined();
@@ -370,7 +398,9 @@ describe('holdAccessoryType stays in sync with config.schema.json', () => {
 // invalid would make isSensorConfig reject the whole sensor over a field with a perfectly good default.
 describe('holdAccessoryType tolerates an explicit null', () => {
   it('keeps the sensor valid', () => {
-    expect(isSensorConfig({ name: 'a', deviceId: 'AABBCCDDEEFF', holdAccessoryType: null })).toBe(true);
+    expect(isSensorConfig({ name: 'a', deviceId: 'AABBCCDDEEFF', holdAccessoryType: null })).toBe(
+      true,
+    );
   });
 
   it('resolves null to the default without warning', () => {

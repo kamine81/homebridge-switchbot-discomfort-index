@@ -25,7 +25,10 @@ function createFakeService(): FakeService & { characteristic: FakeCharacteristic
       this._getHandler = cb;
       return this;
     }),
-    onSet: vi.fn().mockImplementation(function (this: FakeCharacteristic, cb: (value: unknown) => unknown) {
+    onSet: vi.fn().mockImplementation(function (
+      this: FakeCharacteristic,
+      cb: (value: unknown) => unknown,
+    ) {
       this._setHandler = cb;
       return this;
     }),
@@ -78,7 +81,11 @@ function createPlatformMock(log: Logger) {
 // one (the Hold service, whose type is configurable) is exercised against real presence/absence rather
 // than a fake that hands back every service unconditionally. `existing` seeds the services a cached
 // accessory would come back with.
-function createAccessoryMock(sensor: SensorConfig, uuidPrefix = 'switchbot-di-', existing: string[] = []) {
+function createAccessoryMock(
+  sensor: SensorConfig,
+  uuidPrefix = 'switchbot-di-',
+  existing: string[] = [],
+) {
   const accessoryInfoService = createFakeService();
   const tempSensorService = createFakeService();
   const switchService = createFakeService();
@@ -92,7 +99,7 @@ function createAccessoryMock(sensor: SensorConfig, uuidPrefix = 'switchbot-di-',
 
   const services = new Map<string, ReturnType<typeof createFakeService>>([
     ['AccessoryInformation', accessoryInfoService],
-    ...existing.map(key => [key, byKey[key]] as const),
+    ...existing.map((key) => [key, byKey[key]] as const),
   ]);
 
   return {
@@ -120,9 +127,16 @@ function createAccessoryMock(sensor: SensorConfig, uuidPrefix = 'switchbot-di-',
 describe('DiscomfortIndexAccessory constructor', () => {
   it('throws when context.sensor fails isSensorConfig validation', () => {
     const log: Logger = {
-      info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), log: vi.fn(), success: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      log: vi.fn(),
+      success: vi.fn(),
     } as unknown as Logger;
-    const platform = createPlatformMock(log) as unknown as Parameters<typeof DiscomfortIndexAccessory>[0];
+    const platform = createPlatformMock(log) as unknown as Parameters<
+      typeof DiscomfortIndexAccessory
+    >[0];
 
     const invalidAccessory = {
       displayName: 'Test',
@@ -133,12 +147,15 @@ describe('DiscomfortIndexAccessory constructor', () => {
       on: vi.fn(),
     };
 
-    expect(() => new DiscomfortIndexAccessory(
-      platform,
-      invalidAccessory as unknown as Parameters<typeof DiscomfortIndexAccessory>[1],
-      'token',
-      'secret',
-    )).toThrow('Invalid or missing sensor config in accessory context');
+    expect(
+      () =>
+        new DiscomfortIndexAccessory(
+          platform,
+          invalidAccessory as unknown as Parameters<typeof DiscomfortIndexAccessory>[1],
+          'token',
+          'secret',
+        ),
+    ).toThrow('Invalid or missing sensor config in accessory context');
   });
 });
 
@@ -163,9 +180,13 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
       success: vi.fn(),
     } as unknown as Logger;
 
-    const platform = createPlatformMock(log) as unknown as Parameters<typeof DiscomfortIndexAccessory>[0];
+    const platform = createPlatformMock(log) as unknown as Parameters<
+      typeof DiscomfortIndexAccessory
+    >[0];
     const accessory = createAccessoryMock(sensor);
-    const scaledAccessory = withScaled ? createAccessoryMock(sensor, 'switchbot-di-scaled-') : undefined;
+    const scaledAccessory = withScaled
+      ? createAccessoryMock(sensor, 'switchbot-di-scaled-')
+      : undefined;
 
     const handler = new DiscomfortIndexAccessory(
       platform,
@@ -197,7 +218,12 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+        json: () =>
+          Promise.resolve({
+            statusCode: 100,
+            message: 'success',
+            body: { temperature: 25, humidity: 60 },
+          }),
       }),
     );
 
@@ -216,7 +242,12 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
     vi.unstubAllGlobals();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 25, humidity: 60 },
+        }),
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -240,12 +271,22 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+        json: () =>
+          Promise.resolve({
+            statusCode: 100,
+            message: 'success',
+            body: { temperature: 25, humidity: 60 },
+          }),
       }),
     );
 
     // 25°C / 60% → DI 72.82; (72.82 - 70) × 10 → 28.2 (rounded to 0.1)
-    const scaledSensor: SensorConfig = { name: 'Scaled', deviceId: 'AABBCCDDEEFF', scale: 10, offset: 70 };
+    const scaledSensor: SensorConfig = {
+      name: 'Scaled',
+      deviceId: 'AABBCCDDEEFF',
+      scale: 10,
+      offset: 70,
+    };
     const { handler, scaledGet } = buildAccessory(scaledSensor, true);
 
     await handler.start();
@@ -255,13 +296,18 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
     handler.stop();
   });
 
-  it('clamps the scaled value to HomeKit\'s 750 maximum', async () => {
+  it("clamps the scaled value to HomeKit's 750 maximum", async () => {
     vi.unstubAllGlobals();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 40, humidity: 100 } }),
+        json: () =>
+          Promise.resolve({
+            statusCode: 100,
+            message: 'success',
+            body: { temperature: 40, humidity: 100 },
+          }),
       }),
     );
 
@@ -285,14 +331,25 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
     vi.unstubAllGlobals();
     const clamped = {
       ok: true,
-      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 40, humidity: 100 } }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 40, humidity: 100 },
+        }),
     };
     const inRange = {
       ok: true,
-      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 22, humidity: 50 } }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 22, humidity: 50 },
+        }),
     };
     // start() → clamped, tick → still clamped, tick → in range, tick → clamped again.
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(clamped)
       .mockResolvedValueOnce(clamped)
       .mockResolvedValueOnce(inRange)
@@ -302,33 +359,43 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
     const sensor: SensorConfig = { name: 'Episode', deviceId: 'AABBCCDDEEFF', scale: 10 };
     const { handler, log } = buildAccessory(sensor, true);
 
-    await handler.start();                       // 1st clamp → 1 warn
+    await handler.start(); // 1st clamp → 1 warn
     expect(log.warn).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(60_000);   // still clamped → suppressed
+    await vi.advanceTimersByTimeAsync(60_000); // still clamped → suppressed
     expect(log.warn).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(60_000);   // back in range → reset, no warn
+    await vi.advanceTimersByTimeAsync(60_000); // back in range → reset, no warn
     expect(log.warn).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(60_000);   // clamped again → new episode → 2nd warn
+    await vi.advanceTimersByTimeAsync(60_000); // clamped again → new episode → 2nd warn
     expect(log.warn).toHaveBeenCalledTimes(2);
 
     handler.stop();
   });
 
-  it('clamps the scaled value to HomeKit\'s -50 minimum', async () => {
+  it("clamps the scaled value to HomeKit's -50 minimum", async () => {
     vi.unstubAllGlobals();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 20, humidity: 50 } }),
+        json: () =>
+          Promise.resolve({
+            statusCode: 100,
+            message: 'success',
+            body: { temperature: 20, humidity: 50 },
+          }),
       }),
     );
 
     // 20°C / 50% → DI ≈ 65.25; (65.25 - 150) × 1 ≈ -84.75, which is clamped up to the -50 floor
-    const sensor: SensorConfig = { name: 'Floored', deviceId: 'AABBCCDDEEFF', scale: 1, offset: 150 };
+    const sensor: SensorConfig = {
+      name: 'Floored',
+      deviceId: 'AABBCCDDEEFF',
+      scale: 1,
+      offset: 150,
+    };
     const { handler, scaledGet, log } = buildAccessory(sensor, true);
 
     await handler.start();
@@ -345,12 +412,22 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+        json: () =>
+          Promise.resolve({
+            statusCode: 100,
+            message: 'success',
+            body: { temperature: 25, humidity: 60 },
+          }),
       }),
     );
 
     // scale/offset are ignored because this is the base (non-scaled) accessory
-    const sensor: SensorConfig = { name: 'Unscaled', deviceId: 'AABBCCDDEEFF', scale: 2, offset: 70 };
+    const sensor: SensorConfig = {
+      name: 'Unscaled',
+      deviceId: 'AABBCCDDEEFF',
+      scale: 2,
+      offset: 70,
+    };
     const { handler, getHandler } = buildAccessory(sensor);
 
     await handler.start();
@@ -376,7 +453,12 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+        json: () =>
+          Promise.resolve({
+            statusCode: 100,
+            message: 'success',
+            body: { temperature: 25, humidity: 60 },
+          }),
       }),
     );
 
@@ -407,12 +489,15 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
     vi.unstubAllGlobals();
     const ok = {
       ok: true,
-      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 25, humidity: 60 },
+        }),
     };
     // The first poll succeeds; every later poll rejects (the sensor goes offline).
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(ok)
-      .mockRejectedValue(new Error('offline'));
+    const fetchMock = vi.fn().mockResolvedValueOnce(ok).mockRejectedValue(new Error('offline'));
     vi.stubGlobal('fetch', fetchMock);
 
     // Default 60s interval → 180s (3 missed polls) staleness threshold.
@@ -432,8 +517,9 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
     );
     // A second stale read still throws, but the staleness is logged only once per episode.
     expect(() => getHandler!()).toThrow(HapStatusError);
-    const staleWarns = (log.warn as unknown as { mock: { calls: unknown[][] } }).mock.calls
-      .filter(c => String(c[0]).includes('No successful update'));
+    const staleWarns = (log.warn as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter(
+      (c) => String(c[0]).includes('No successful update'),
+    );
     expect(staleWarns).toHaveLength(1);
 
     handler.stop();
@@ -443,10 +529,16 @@ describe('DiscomfortIndexAccessory.handleGet', () => {
     vi.unstubAllGlobals();
     const ok = {
       ok: true,
-      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 25, humidity: 60 },
+        }),
     };
     // Success, then four failures (goes stale by 240s), then success again from 300s onward.
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(ok)
       .mockRejectedValueOnce(new Error('offline'))
       .mockRejectedValueOnce(new Error('offline'))
@@ -525,23 +617,39 @@ describe('DiscomfortIndexAccessory Hold', () => {
   // Returns a fetch stub that answers each call with the next reading, repeating the last one.
   function stubReadings(...readings: Array<{ temperature: number; humidity: number }>) {
     let i = 0;
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => {
-      const body = readings[Math.min(i++, readings.length - 1)];
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ statusCode: 100, message: 'success', body }),
-      });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => {
+        const body = readings[Math.min(i++, readings.length - 1)];
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ statusCode: 100, message: 'success', body }),
+        });
+      }),
+    );
   }
 
-  function buildWithHold(sensor: SensorConfig = VALID_SENSOR, withScaled = false, holdExisting: string[] = []) {
+  function buildWithHold(
+    sensor: SensorConfig = VALID_SENSOR,
+    withScaled = false,
+    holdExisting: string[] = [],
+  ) {
     const log: Logger = {
-      info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), log: vi.fn(), success: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      log: vi.fn(),
+      success: vi.fn(),
     } as unknown as Logger;
 
-    const platform = createPlatformMock(log) as unknown as Parameters<typeof DiscomfortIndexAccessory>[0];
+    const platform = createPlatformMock(log) as unknown as Parameters<
+      typeof DiscomfortIndexAccessory
+    >[0];
     const accessory = createAccessoryMock(sensor);
-    const scaledAccessory = withScaled ? createAccessoryMock(sensor, 'switchbot-di-scaled-') : undefined;
+    const scaledAccessory = withScaled
+      ? createAccessoryMock(sensor, 'switchbot-di-scaled-')
+      : undefined;
     const holdAccessory = createAccessoryMock(sensor, 'switchbot-di-hold-', holdExisting);
 
     const handler = new DiscomfortIndexAccessory(
@@ -583,7 +691,10 @@ describe('DiscomfortIndexAccessory Hold', () => {
 
   it('pins the scaled value too, so automations targeting it stop tracking the DI', async () => {
     stubReadings({ temperature: 25, humidity: 60 }, { temperature: 35, humidity: 60 });
-    const { handler, getScaled, setHold } = buildWithHold({ ...VALID_SENSOR, enableScale: true }, true);
+    const { handler, getScaled, setHold } = buildWithHold(
+      { ...VALID_SENSOR, enableScale: true },
+      true,
+    );
 
     await handler.start();
     const pinned = getScaled!() as number;
@@ -654,19 +765,26 @@ describe('DiscomfortIndexAccessory Hold', () => {
   });
 
   it('pins the first successful reading when Hold is engaged before any reading exists', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({
-          statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              statusCode: 100,
+              message: 'success',
+              body: { temperature: 25, humidity: 60 },
+            }),
         }),
-      }));
+    );
     const { handler, getBase, setHold } = buildWithHold();
 
     setHold!(true);
-    await handler.start();                       // first poll fails, nothing to pin yet
-    await vi.advanceTimersByTimeAsync(60_000);   // second poll succeeds
+    await handler.start(); // first poll fails, nothing to pin yet
+    await vi.advanceTimersByTimeAsync(60_000); // second poll succeeds
 
     const pinned = getBase!() as number;
     expect(pinned).toBeGreaterThan(0);
@@ -679,9 +797,12 @@ describe('DiscomfortIndexAccessory Hold', () => {
   it('reports a communication failure when the sensor goes offline during Hold', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({
-        statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
-      }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 25, humidity: 60 },
+        }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const { handler, getBase, setHold } = buildWithHold();
@@ -724,7 +845,7 @@ describe('DiscomfortIndexAccessory Hold', () => {
     switchService.updateCharacteristic.mockClear();
     const pinned = getBase!() as number;
 
-    await vi.advanceTimersByTimeAsync(20 * 60_000);   // 40 min since the first engage, 20 since the second
+    await vi.advanceTimersByTimeAsync(20 * 60_000); // 40 min since the first engage, 20 since the second
     expect(getBase!()).toBe(pinned);
     expect(switchService.updateCharacteristic).not.toHaveBeenCalledWith('On', false);
 
@@ -766,7 +887,7 @@ describe('DiscomfortIndexAccessory Hold', () => {
     const { handler, baseService, setHold } = buildWithHold();
 
     setHold!(true);
-    await handler.start();                 // the only poll fails, so there is no DI yet
+    await handler.start(); // the only poll fails, so there is no DI yet
     baseService.updateCharacteristic.mockClear();
 
     setHold!(false);
@@ -798,13 +919,17 @@ describe('DiscomfortIndexAccessory Hold', () => {
   it('pushes nothing when Hold is released after the reading has gone stale', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({
-        statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
-      }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 25, humidity: 60 },
+        }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const { handler, getBase, getScaled, baseService, setHold } = buildWithHold(
-      { ...VALID_SENSOR, enableScale: true }, true,
+      { ...VALID_SENSOR, enableScale: true },
+      true,
     );
 
     await handler.start();
@@ -825,9 +950,12 @@ describe('DiscomfortIndexAccessory Hold', () => {
   it('does not name the stale DI in the log when Hold is released after the reading has gone stale', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({
-        statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
-      }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 25, humidity: 60 },
+        }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const { handler, log, setHold } = buildWithHold();
@@ -839,8 +967,8 @@ describe('DiscomfortIndexAccessory Hold', () => {
     setHold!(false);
 
     const releaseLog = (log.info as unknown as ReturnType<typeof vi.fn>).mock.calls
-      .map(args => String(args[0]))
-      .find(line => line.includes('Hold released'));
+      .map((args) => String(args[0]))
+      .find((line) => line.includes('Hold released'));
     expect(releaseLog).toContain('communication failure');
     expect(releaseLog).not.toMatch(/DI \d/);
     handler.stop();
@@ -849,9 +977,12 @@ describe('DiscomfortIndexAccessory Hold', () => {
   it('pushes nothing when the Hold timeout fires after the reading has gone stale', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({
-        statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
-      }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature: 25, humidity: 60 },
+        }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const sensor = { ...VALID_SENSOR, enableHold: true, holdTimeoutMinutes: 5 };
@@ -860,10 +991,10 @@ describe('DiscomfortIndexAccessory Hold', () => {
     await handler.start();
     setHold!(true);
     fetchMock.mockRejectedValue(new Error('offline'));
-    await vi.advanceTimersByTimeAsync(60_000 * 4);   // stale, Hold still engaged
+    await vi.advanceTimersByTimeAsync(60_000 * 4); // stale, Hold still engaged
     baseService.updateCharacteristic.mockClear();
 
-    await vi.advanceTimersByTimeAsync(60_000);       // the timeout fires
+    await vi.advanceTimersByTimeAsync(60_000); // the timeout fires
 
     expect(baseService.updateCharacteristic).not.toHaveBeenCalled();
     expect(switchService.updateCharacteristic).toHaveBeenCalledWith('On', false);
@@ -873,7 +1004,12 @@ describe('DiscomfortIndexAccessory Hold', () => {
   it('resumes publishing on the first fresh reading after Hold was released while stale', async () => {
     const reading = (temperature: number) => ({
       ok: true,
-      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature, humidity: 60 } }),
+      json: () =>
+        Promise.resolve({
+          statusCode: 100,
+          message: 'success',
+          body: { temperature, humidity: 60 },
+        }),
     });
     const fetchMock = vi.fn().mockResolvedValue(reading(25));
     vi.stubGlobal('fetch', fetchMock);
@@ -906,8 +1042,8 @@ describe('DiscomfortIndexAccessory Hold', () => {
 
     // The initial 0 is not a measured DI; naming it in a log invites chasing a reading that never was.
     const holdLogs = (log.info as unknown as ReturnType<typeof vi.fn>).mock.calls
-      .map(args => String(args[0]))
-      .filter(line => line.includes('Hold'));
+      .map((args) => String(args[0]))
+      .filter((line) => line.includes('Hold'));
     expect(holdLogs).toHaveLength(2);
     for (const line of holdLogs) {
       expect(line).not.toMatch(/DI 0\b/);
@@ -930,9 +1066,16 @@ describe('DiscomfortIndexAccessory Hold accessory type', () => {
 
   function build(sensor: SensorConfig, existing: string[] = []) {
     const log: Logger = {
-      info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), log: vi.fn(), success: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      log: vi.fn(),
+      success: vi.fn(),
     } as unknown as Logger;
-    const platform = createPlatformMock(log) as unknown as Parameters<typeof DiscomfortIndexAccessory>[0];
+    const platform = createPlatformMock(log) as unknown as Parameters<
+      typeof DiscomfortIndexAccessory
+    >[0];
     const accessory = createAccessoryMock(sensor);
     const holdAccessory = createAccessoryMock(sensor, 'switchbot-di-hold-', existing);
 
@@ -956,7 +1099,11 @@ describe('DiscomfortIndexAccessory Hold accessory type', () => {
   });
 
   it('exposes Hold as an Outlet when configured', () => {
-    const { handler, holdAccessory } = build({ ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' });
+    const { handler, holdAccessory } = build({
+      ...VALID_SENSOR,
+      enableHold: true,
+      holdAccessoryType: 'outlet',
+    });
 
     expect(holdAccessory.addService).toHaveBeenCalledWith('Outlet');
     expect(holdAccessory.addService).not.toHaveBeenCalledWith('Switch');
@@ -964,11 +1111,25 @@ describe('DiscomfortIndexAccessory Hold accessory type', () => {
   });
 
   it('drives Hold through the Outlet On characteristic', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 } }),
-    })));
-    const { handler, holdAccessory } = build({ ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              statusCode: 100,
+              message: 'success',
+              body: { temperature: 25, humidity: 60 },
+            }),
+        }),
+      ),
+    );
+    const { handler, holdAccessory } = build({
+      ...VALID_SENSOR,
+      enableHold: true,
+      holdAccessoryType: 'outlet',
+    });
     const outlet = holdAccessory._outletService;
 
     await handler.start();
@@ -979,7 +1140,11 @@ describe('DiscomfortIndexAccessory Hold accessory type', () => {
   });
 
   it('forces the Outlet off during setup, the same as the Switch', () => {
-    const { handler, holdAccessory } = build({ ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'outlet' });
+    const { handler, holdAccessory } = build({
+      ...VALID_SENSOR,
+      enableHold: true,
+      holdAccessoryType: 'outlet',
+    });
 
     expect(holdAccessory._outletService.updateCharacteristic).toHaveBeenCalledWith('On', false);
     handler.stop();
@@ -1021,9 +1186,11 @@ describe('DiscomfortIndexAccessory Hold accessory type', () => {
   });
 
   it('falls back to a Switch and warns when the configured type is not recognised', () => {
-    const { handler, log, holdAccessory } = build(
-      { ...VALID_SENSOR, enableHold: true, holdAccessoryType: 'lightbulb' },
-    );
+    const { handler, log, holdAccessory } = build({
+      ...VALID_SENSOR,
+      enableHold: true,
+      holdAccessoryType: 'lightbulb',
+    });
 
     expect(holdAccessory.addService).toHaveBeenCalledWith('Switch');
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('holdAccessoryType'));
