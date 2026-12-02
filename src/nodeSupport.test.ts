@@ -47,6 +47,8 @@ describe('Node support and test toolchain', () => {
 
   it('no longer pins vitest major updates in Dependabot', () => {
     const dependabot = read('.github/dependabot.yml');
+    // Fixed-indentation YAML: the @types/node assertion below fails loudly if this
+    // section boundary moves, so no YAML parser is needed for this guard.
     const ignoreSection =
       dependabot.split('    ignore:')[1]?.split('\n  - package-ecosystem:')[0] ?? '';
 
