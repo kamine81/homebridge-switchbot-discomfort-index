@@ -793,6 +793,109 @@ describe('DiscomfortIndexAccessory Hold', () => {
     handler.stop();
   });
 
+  // Once the reading is stale the getters report a communication failure; releasing Hold must not
+  // push that outdated value to HomeKit as if it were a fresh change.
+  it('pushes nothing when Hold is released after the reading has gone stale', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { handler, getBase, getScaled, baseService, setHold } = buildWithHold(
+      { ...VALID_SENSOR, enableScale: true }, true,
+    );
+
+    await handler.start();
+    setHold!(true);
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await vi.advanceTimersByTimeAsync(60_000 * 4);
+    expect(() => getBase!()).toThrow(HapStatusError);
+    baseService.updateCharacteristic.mockClear();
+
+    setHold!(false);
+
+    expect(baseService.updateCharacteristic).not.toHaveBeenCalled();
+    expect(() => getBase!()).toThrow(HapStatusError);
+    expect(() => getScaled!()).toThrow(HapStatusError);
+    handler.stop();
+  });
+
+  it('does not name the stale DI in the log when Hold is released after the reading has gone stale', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { handler, log, setHold } = buildWithHold();
+
+    await handler.start();
+    setHold!(true);
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await vi.advanceTimersByTimeAsync(60_000 * 4);
+    setHold!(false);
+
+    const releaseLog = (log.info as unknown as ReturnType<typeof vi.fn>).mock.calls
+      .map(args => String(args[0]))
+      .find(line => line.includes('Hold released'));
+    expect(releaseLog).toContain('communication failure');
+    expect(releaseLog).not.toMatch(/DI \d/);
+    handler.stop();
+  });
+
+  it('pushes nothing when the Hold timeout fires after the reading has gone stale', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        statusCode: 100, message: 'success', body: { temperature: 25, humidity: 60 },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const sensor = { ...VALID_SENSOR, enableHold: true, holdTimeoutMinutes: 5 };
+    const { handler, baseService, switchService, setHold } = buildWithHold(sensor);
+
+    await handler.start();
+    setHold!(true);
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await vi.advanceTimersByTimeAsync(60_000 * 4);   // stale, Hold still engaged
+    baseService.updateCharacteristic.mockClear();
+
+    await vi.advanceTimersByTimeAsync(60_000);       // the timeout fires
+
+    expect(baseService.updateCharacteristic).not.toHaveBeenCalled();
+    expect(switchService.updateCharacteristic).toHaveBeenCalledWith('On', false);
+    handler.stop();
+  });
+
+  it('resumes publishing on the first fresh reading after Hold was released while stale', async () => {
+    const reading = (temperature: number) => ({
+      ok: true,
+      json: () => Promise.resolve({ statusCode: 100, message: 'success', body: { temperature, humidity: 60 } }),
+    });
+    const fetchMock = vi.fn().mockResolvedValue(reading(25));
+    vi.stubGlobal('fetch', fetchMock);
+    const { handler, getBase, baseService, setHold } = buildWithHold();
+
+    await handler.start();
+    const pinned = getBase!() as number;
+    setHold!(true);
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await vi.advanceTimersByTimeAsync(60_000 * 4);
+    setHold!(false);
+    baseService.updateCharacteristic.mockClear();
+
+    fetchMock.mockResolvedValue(reading(35));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const live = getBase!() as number;
+    expect(live).toBeGreaterThan(pinned);
+    expect(baseService.updateCharacteristic).toHaveBeenCalledWith('CurrentTemperature', live);
+    handler.stop();
+  });
+
   it('never names a DI in Hold logs before the first reading has arrived', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     const { handler, log, setHold } = buildWithHold();

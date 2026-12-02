@@ -198,8 +198,12 @@ export class DiscomfortIndexAccessory {
 
   // Names what HomeKit is being told, for logs. Before the first successful poll `currentDI` is still
   // its initial 0, which was never measured; naming it would invite chasing a reading that never was.
+  // Once the reading is stale HomeKit gets a communication failure, not the last DI, so say that.
   private describeReported(): string {
-    return this.lastSuccessAt === undefined ? 'no reading yet' : `DI ${this.currentDI}`;
+    if (this.lastSuccessAt === undefined) {
+      return 'no reading yet';
+    }
+    return this.isFresh() ? `DI ${this.currentDI}` : 'a communication failure (reading is stale)';
   }
 
   private clearHoldTimer(): void {
@@ -223,11 +227,13 @@ export class DiscomfortIndexAccessory {
     );
   }
 
-  // Copies the latest readings into the reported values and pushes them to HomeKit. Does nothing before
-  // the first successful poll: there is no reading to publish, and pushing the initial 0 would hand
-  // HomeKit a DI that was never measured. The getters keep reporting a communication failure instead.
+  // Copies the latest readings into the reported values and pushes them to HomeKit. Does nothing unless
+  // the last reading is fresh: before the first successful poll there is no reading (pushing the initial
+  // 0 would hand HomeKit a DI that was never measured), and once the reading is stale pushing it would
+  // announce outdated data as a change. The getters keep reporting a communication failure instead, and
+  // the next successful refresh publishes because Hold is no longer engaged.
   private publishLive(): void {
-    if (this.lastSuccessAt === undefined) {
+    if (!this.isFresh()) {
       return;
     }
     this.currentDI = this.liveDI;
@@ -311,11 +317,16 @@ export class DiscomfortIndexAccessory {
     return this.currentScaled;
   }
 
+  // True when there has been a successful refresh no older than the staleness threshold.
+  private isFresh(): boolean {
+    return this.lastSuccessAt !== undefined && Date.now() - this.lastSuccessAt <= this.staleThresholdMs;
+  }
+
   // Throws SERVICE_COMMUNICATION_FAILURE when there has been no successful refresh, or the last one is
   // older than the staleness threshold. Without the staleness check a sensor that went offline after one
   // success would keep answering reads with a frozen value, so automations would act on outdated data.
   private ensureFresh(): void {
-    if (this.lastSuccessAt !== undefined && Date.now() - this.lastSuccessAt <= this.staleThresholdMs) {
+    if (this.isFresh()) {
       return;
     }
 
