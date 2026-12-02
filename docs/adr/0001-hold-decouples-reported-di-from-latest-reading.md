@@ -9,7 +9,7 @@ accessory looks broken rather than held; and continuing to publish readings hold
 
 ## Consequences
 
-Two notions of freshness now exist and must be kept apart. `lastSuccessAt` tracks *communication*
+Two notions of freshness now exist and must be kept apart. `lastSuccessAt` tracks _communication_
 freshness — when the SwitchBot API last answered — and the staleness check keeps working unchanged,
 so a sensor that goes offline mid-Hold still surfaces a communication failure. It does **not** track
 the freshness of the number HomeKit sees, which during Hold is deliberately old. A reader who

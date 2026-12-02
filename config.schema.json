@@ -85,15 +85,11 @@
               "oneOf": [
                 {
                   "title": "Switch",
-                  "enum": [
-                    "switch"
-                  ]
+                  "enum": ["switch"]
                 },
                 {
                   "title": "Outlet",
-                  "enum": [
-                    "outlet"
-                  ]
+                  "enum": ["outlet"]
                 }
               ],
               "description": "Which HomeKit service the Hold accessory exposes. Both behave identically; only how the Home app presents and groups the accessory differs. Changing this on an existing install replaces the service, so any automation, scene or shortcut that referenced the old button must be re-created."

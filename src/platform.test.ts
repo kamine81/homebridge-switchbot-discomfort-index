@@ -87,9 +87,11 @@ function createHarness(): FakeApiHarness {
       [Service.Switch]: switchService,
       [Service.Outlet]: outletService,
     };
-    const services = new Map<string, FakeService>([[Service.AccessoryInformation, accessoryInfoService]]);
-    this.getService = vi.fn(
-      (key: unknown) => services.get(String(key)),
+    const services = new Map<string, FakeService>([
+      [Service.AccessoryInformation, accessoryInfoService],
+    ]);
+    this.getService = vi.fn((key: unknown) =>
+      services.get(String(key)),
     ) as unknown as FakePlatformAccessory['getService'];
     this.addService = vi.fn((key: unknown) => {
       const service = byKey[String(key)];
@@ -157,7 +159,10 @@ const VALID_SENSOR_B: SensorConfig = {
   deviceId: '112233445566',
 };
 
-function makeConfig(sensors: SensorConfig[], override: Partial<PlatformConfig> = {}): PlatformConfig {
+function makeConfig(
+  sensors: SensorConfig[],
+  override: Partial<PlatformConfig> = {},
+): PlatformConfig {
   return {
     platform: 'SwitchBotDiscomfortIndex',
     name: 'SwitchBotDiscomfortIndex',
@@ -216,12 +221,12 @@ describe('SwitchBotDiscomfortIndexPlatform.discoverDevices', () => {
     harness.triggerLaunch();
 
     expect(platform.accessories).toHaveLength(2);
-    const uuids = platform.accessories.map(a => a.UUID);
+    const uuids = platform.accessories.map((a) => a.UUID);
     expect(uuids).toContain(`uuid:switchbot-di-${VALID_SENSOR_A.deviceId}`);
     expect(uuids).toContain(`uuid:switchbot-di-scaled-${VALID_SENSOR_A.deviceId}`);
 
     const scaled = platform.accessories.find(
-      a => a.UUID === `uuid:switchbot-di-scaled-${VALID_SENSOR_A.deviceId}`,
+      (a) => a.UUID === `uuid:switchbot-di-scaled-${VALID_SENSOR_A.deviceId}`,
     );
     expect(scaled!.displayName).toBe(`${VALID_SENSOR_A.name} Scaled`);
     expect(harness.registerPlatformAccessories).toHaveBeenCalledTimes(2);
@@ -281,7 +286,8 @@ describe('SwitchBotDiscomfortIndexPlatform.discoverDevices', () => {
 
     expect(platform.accessories).toHaveLength(2);
     expect(harness.registerPlatformAccessories).toHaveBeenCalledTimes(2);
-    const secondRegistration = harness.registerPlatformAccessories.mock.calls[1][2] as PlatformAccessory[];
+    const secondRegistration = harness.registerPlatformAccessories.mock
+      .calls[1][2] as PlatformAccessory[];
     expect(secondRegistration).toHaveLength(1);
     expect(secondRegistration[0].UUID).toBe(`uuid:switchbot-di-scaled-${VALID_SENSOR_A.deviceId}`);
 
@@ -302,7 +308,8 @@ describe('SwitchBotDiscomfortIndexPlatform.discoverDevices', () => {
     harness.triggerLaunch();
 
     expect(harness.unregisterPlatformAccessories).toHaveBeenCalledTimes(1);
-    const unregistered = harness.unregisterPlatformAccessories.mock.calls[0][2] as PlatformAccessory[];
+    const unregistered = harness.unregisterPlatformAccessories.mock
+      .calls[0][2] as PlatformAccessory[];
     expect(unregistered).toHaveLength(1);
     expect(unregistered[0].UUID).toBe(`uuid:switchbot-di-scaled-${VALID_SENSOR_A.deviceId}`);
 
@@ -331,7 +338,8 @@ describe('SwitchBotDiscomfortIndexPlatform.discoverDevices', () => {
     harness.triggerLaunch();
 
     expect(harness.unregisterPlatformAccessories).toHaveBeenCalledTimes(1);
-    const unregisteredArg = harness.unregisterPlatformAccessories.mock.calls[0][2] as PlatformAccessory[];
+    const unregisteredArg = harness.unregisterPlatformAccessories.mock
+      .calls[0][2] as PlatformAccessory[];
     expect(unregisteredArg).toHaveLength(1);
     expect(unregisteredArg[0].UUID).toBe(`uuid:switchbot-di-${VALID_SENSOR_B.deviceId}`);
 
@@ -345,10 +353,7 @@ describe('SwitchBotDiscomfortIndexPlatform.discoverDevices', () => {
       name: 'SwitchBotDiscomfortIndex',
       token: 'tok',
       secret: 'sec',
-      sensors: [
-        { name: 'Invalid', deviceId: 'INVALID' },
-        { ...VALID_SENSOR_A },
-      ],
+      sensors: [{ name: 'Invalid', deviceId: 'INVALID' }, { ...VALID_SENSOR_A }],
     };
 
     const platform = new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
@@ -394,10 +399,7 @@ describe('SwitchBotDiscomfortIndexPlatform.discoverDevices', () => {
 
   it('skips sensors with no name and registers only valid ones', () => {
     const harness = createHarness();
-    const config = makeConfig([
-      { name: '', deviceId: 'AABBCCDDEEFF' },
-      { ...VALID_SENSOR_B },
-    ]);
+    const config = makeConfig([{ name: '', deviceId: 'AABBCCDDEEFF' }, { ...VALID_SENSOR_B }]);
     const platform = new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
     harness.triggerLaunch();
 
@@ -474,7 +476,10 @@ describe('SwitchBotDiscomfortIndexPlatform - handler management', () => {
     harness.triggerLaunch();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(harness.log.info).toHaveBeenCalledWith('Reconfiguring existing accessory:', VALID_SENSOR_A.name);
+    expect(harness.log.info).toHaveBeenCalledWith(
+      'Reconfiguring existing accessory:',
+      VALID_SENSOR_A.name,
+    );
     expect(harness.registerPlatformAccessories).toHaveBeenCalledTimes(1); // no re-register
     expect(fetchCallCount).toBe(2); // first refresh after reconfiguration
 
@@ -596,9 +601,15 @@ describe('DiscomfortIndexAccessory refresh/stop behavior', () => {
   it('logs an error when start() rejects', async () => {
     const harness = createHarness();
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('test - fetch suppressed')));
-    vi.spyOn(DiscomfortIndexAccessory.prototype, 'start').mockRejectedValue(new Error('start failure'));
+    vi.spyOn(DiscomfortIndexAccessory.prototype, 'start').mockRejectedValue(
+      new Error('start failure'),
+    );
 
-    new SwitchBotDiscomfortIndexPlatform(harness.log, makeConfig([{ ...VALID_SENSOR_A }]), harness.api);
+    new SwitchBotDiscomfortIndexPlatform(
+      harness.log,
+      makeConfig([{ ...VALID_SENSOR_A }]),
+      harness.api,
+    );
     harness.triggerLaunch();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -619,7 +630,11 @@ describe('DiscomfortIndexAccessory refresh/stop behavior', () => {
         return makeSuccessFetch({ temperature: 25, humidity: 60 })();
       }),
     );
-    new SwitchBotDiscomfortIndexPlatform(harness.log, makeConfig([{ ...VALID_SENSOR_A }]), harness.api);
+    new SwitchBotDiscomfortIndexPlatform(
+      harness.log,
+      makeConfig([{ ...VALID_SENSOR_A }]),
+      harness.api,
+    );
     harness.triggerLaunch();
 
     await vi.advanceTimersByTimeAsync(0);
@@ -666,12 +681,17 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
       harness.api,
     );
 
-    platform.configureAccessory(makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory);
+    platform.configureAccessory(
+      makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory,
+    );
 
     harness.triggerLaunch();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(harness.log.info).toHaveBeenCalledWith('Reconfiguring existing accessory:', VALID_SENSOR_A.name);
+    expect(harness.log.info).toHaveBeenCalledWith(
+      'Reconfiguring existing accessory:',
+      VALID_SENSOR_A.name,
+    );
     expect(harness.registerPlatformAccessories).not.toHaveBeenCalled();
 
     harness.triggerShutdown();
@@ -685,13 +705,21 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
       harness.api,
     );
 
-    platform.configureAccessory(makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory);
+    platform.configureAccessory(
+      makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory,
+    );
 
     harness.triggerLaunch();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(harness.log.info).toHaveBeenCalledWith('Reconfiguring existing accessory:', VALID_SENSOR_A.name);
-    expect(harness.log.info).toHaveBeenCalledWith('Registering new accessory:', VALID_SENSOR_B.name);
+    expect(harness.log.info).toHaveBeenCalledWith(
+      'Reconfiguring existing accessory:',
+      VALID_SENSOR_A.name,
+    );
+    expect(harness.log.info).toHaveBeenCalledWith(
+      'Registering new accessory:',
+      VALID_SENSOR_B.name,
+    );
     expect(harness.registerPlatformAccessories).toHaveBeenCalledTimes(1);
     const registered = harness.registerPlatformAccessories.mock.calls[0][2] as PlatformAccessory[];
     expect(registered[0].UUID).toBe(`uuid:switchbot-di-${VALID_SENSOR_B.deviceId}`);
@@ -707,15 +735,23 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
       harness.api,
     );
 
-    platform.configureAccessory(makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory);
-    platform.configureAccessory(makeCachedAccessory(VALID_SENSOR_B) as unknown as PlatformAccessory);
+    platform.configureAccessory(
+      makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory,
+    );
+    platform.configureAccessory(
+      makeCachedAccessory(VALID_SENSOR_B) as unknown as PlatformAccessory,
+    );
 
     harness.triggerLaunch();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(harness.log.info).toHaveBeenCalledWith('Reconfiguring existing accessory:', VALID_SENSOR_A.name);
+    expect(harness.log.info).toHaveBeenCalledWith(
+      'Reconfiguring existing accessory:',
+      VALID_SENSOR_A.name,
+    );
     expect(harness.unregisterPlatformAccessories).toHaveBeenCalledTimes(1);
-    const unregistered = harness.unregisterPlatformAccessories.mock.calls[0][2] as PlatformAccessory[];
+    const unregistered = harness.unregisterPlatformAccessories.mock
+      .calls[0][2] as PlatformAccessory[];
     expect(unregistered).toHaveLength(1);
     expect(unregistered[0].UUID).toBe(`uuid:switchbot-di-${VALID_SENSOR_B.deviceId}`);
     expect(harness.registerPlatformAccessories).not.toHaveBeenCalled();
@@ -730,9 +766,13 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
       makeConfig([{ ...VALID_SENSOR_A }]),
       harness.api,
     );
-    platform.configureAccessory(makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory);
+    platform.configureAccessory(
+      makeCachedAccessory(VALID_SENSOR_A) as unknown as PlatformAccessory,
+    );
 
-    vi.spyOn(DiscomfortIndexAccessory.prototype, 'start').mockRejectedValue(new Error('start failure'));
+    vi.spyOn(DiscomfortIndexAccessory.prototype, 'start').mockRejectedValue(
+      new Error('start failure'),
+    );
     harness.triggerLaunch();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -752,7 +792,7 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
 
     expect(platform.accessories).toHaveLength(3);
     const hold = platform.accessories.find(
-      a => a.UUID === `uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`,
+      (a) => a.UUID === `uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`,
     );
     expect(hold).toBeDefined();
     expect(hold!.displayName).toBe(`${VALID_SENSOR_A.name} Hold`);
@@ -808,13 +848,17 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
 
   it('names both ignored Hold fields in a single warning', () => {
     const harness = createHarness();
-    const config = makeConfig([{ ...VALID_SENSOR_A, holdTimeoutMinutes: 90, holdAccessoryType: 'outlet' }]);
+    const config = makeConfig([
+      { ...VALID_SENSOR_A, holdTimeoutMinutes: 90, holdAccessoryType: 'outlet' },
+    ]);
 
     new SwitchBotDiscomfortIndexPlatform(harness.log, config, harness.api);
     harness.triggerLaunch();
 
     expect(harness.log.warn).toHaveBeenCalledWith(
-      expect.stringContaining('holdTimeoutMinutes/holdAccessoryType are set but enableHold is not enabled'),
+      expect.stringContaining(
+        'holdTimeoutMinutes/holdAccessoryType are set but enableHold is not enabled',
+      ),
     );
 
     harness.triggerShutdown();
@@ -853,7 +897,8 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
     harness.triggerLaunch();
 
     expect(harness.unregisterPlatformAccessories).toHaveBeenCalledTimes(1);
-    const unregistered = harness.unregisterPlatformAccessories.mock.calls[0][2] as PlatformAccessory[];
+    const unregistered = harness.unregisterPlatformAccessories.mock
+      .calls[0][2] as PlatformAccessory[];
     expect(unregistered[0].UUID).toBe(`uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`);
 
     harness.triggerShutdown();
@@ -867,7 +912,7 @@ describe('SwitchBotDiscomfortIndexPlatform - configureAccessory cache restore fl
     harness.triggerLaunch();
 
     const hold = platform.accessories.find(
-      a => a.UUID === `uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`,
+      (a) => a.UUID === `uuid:switchbot-di-hold-${VALID_SENSOR_A.deviceId}`,
     ) as unknown as FakePlatformAccessory;
     const switchService = hold._switchService!;
     switchService.updateCharacteristic = vi.fn(() => switchService);

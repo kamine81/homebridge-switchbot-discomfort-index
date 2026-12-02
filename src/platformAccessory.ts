@@ -2,9 +2,25 @@ import { CharacteristicValue, PlatformAccessory, Service } from 'homebridge';
 import { randomUUID } from 'crypto';
 
 import pkg from '../package.json';
-import { HOLD_NAME_SUFFIX, SCALED_NAME_SUFFIX, SWITCHBOT_API_BASE, SWITCHBOT_API_TIMEOUT_MS } from './settings';
+import {
+  HOLD_NAME_SUFFIX,
+  SCALED_NAME_SUFFIX,
+  SWITCHBOT_API_BASE,
+  SWITCHBOT_API_TIMEOUT_MS,
+} from './settings';
 import { SwitchBotDiscomfortIndexPlatform } from './platform';
-import { buildSwitchBotAuthHeaders, calculateDiscomfortIndex, isSensorConfig, isValidDeviceId, resolveHoldAccessoryType, resolveHoldTimeoutMinutes, resolveOffset, resolveScale, resolveUpdateInterval, type SensorConfig } from './utils';
+import {
+  buildSwitchBotAuthHeaders,
+  calculateDiscomfortIndex,
+  isSensorConfig,
+  isValidDeviceId,
+  resolveHoldAccessoryType,
+  resolveHoldTimeoutMinutes,
+  resolveOffset,
+  resolveScale,
+  resolveUpdateInterval,
+  type SensorConfig,
+} from './utils';
 
 export type { SensorConfig } from './utils';
 
@@ -46,8 +62,8 @@ export class DiscomfortIndexAccessory {
   private readonly offset: number;
   // The values reported to HomeKit. Normally they track the live readings below; while Hold is
   // engaged they stay pinned at the value they had when Hold was engaged.
-  private currentDI = 0;       // raw DI exposed by the base accessory
-  private currentScaled = 0;   // (DI - offset) * scale exposed by the scaled accessory
+  private currentDI = 0; // raw DI exposed by the base accessory
+  private currentScaled = 0; // (DI - offset) * scale exposed by the scaled accessory
   // The latest readings, updated on every successful refresh regardless of Hold.
   private liveDI = 0;
   private liveScaled = 0;
@@ -131,33 +147,42 @@ export class DiscomfortIndexAccessory {
 
     this.setupAccessoryInformation(accessory, `${this.sensor.deviceId}-hold`);
 
-    const { value: accessoryType, warning: typeWarning } = resolveHoldAccessoryType(this.sensor.holdAccessoryType);
+    const { value: accessoryType, warning: typeWarning } = resolveHoldAccessoryType(
+      this.sensor.holdAccessoryType,
+    );
     if (typeWarning) {
       this.platform.log.warn(`[${displayName}] ${typeWarning}`);
     }
-    const wanted = accessoryType === 'outlet' ? this.platform.Service.Outlet : this.platform.Service.Switch;
-    const other = accessoryType === 'outlet' ? this.platform.Service.Switch : this.platform.Service.Outlet;
+    const wanted =
+      accessoryType === 'outlet' ? this.platform.Service.Outlet : this.platform.Service.Switch;
+    const other =
+      accessoryType === 'outlet' ? this.platform.Service.Switch : this.platform.Service.Outlet;
 
     // The Hold accessory keeps its UUID when the type changes, so a cached accessory still carries the
     // service of the previous type. Left in place it would surface as a second button on the same tile.
     const staleService = accessory.getService(other);
     if (staleService) {
-      this.platform.log.info(`[${displayName}] Switching the Hold accessory to a ${accessoryType}.`);
+      this.platform.log.info(
+        `[${displayName}] Switching the Hold accessory to a ${accessoryType}.`,
+      );
       accessory.removeService(staleService);
     }
 
     const service = accessory.getService(wanted) || accessory.addService(wanted);
 
-    const { value: timeoutMinutes, warning } = resolveHoldTimeoutMinutes(this.sensor.holdTimeoutMinutes);
+    const { value: timeoutMinutes, warning } = resolveHoldTimeoutMinutes(
+      this.sensor.holdTimeoutMinutes,
+    );
     if (warning) {
       this.platform.log.warn(`[${displayName}] ${warning}`);
     }
     this.holdTimeoutMs = timeoutMinutes * 60 * 1000;
 
     service.setCharacteristic(this.platform.Characteristic.Name, displayName);
-    service.getCharacteristic(this.platform.Characteristic.On)
+    service
+      .getCharacteristic(this.platform.Characteristic.On)
       .onGet(() => this.held)
-      .onSet(value => this.setHold(Boolean(value)));
+      .onSet((value) => this.setHold(Boolean(value)));
 
     // Homebridge restores cached characteristic values on startup, so a Hold left on before a restart
     // would come back on while this freshly constructed handler has Hold disengaged. Pushing off here
@@ -193,7 +218,9 @@ export class DiscomfortIndexAccessory {
     // Releasing republishes the live readings straight away. Waiting for the next tick would leave the
     // pinned value in place for up to a full update interval after the operator released Hold.
     this.publishLive();
-    this.platform.log.info(`[${this.sensor.name}] Hold released; now reporting ${this.describeReported()}.`);
+    this.platform.log.info(
+      `[${this.sensor.name}] Hold released; now reporting ${this.describeReported()}.`,
+    );
   }
 
   // Names what HomeKit is being told, for logs. Before the first successful poll `currentDI` is still
@@ -222,8 +249,8 @@ export class DiscomfortIndexAccessory {
     this.publishLive();
     this.holdService?.updateCharacteristic(this.platform.Characteristic.On, false);
     this.platform.log.info(
-      `[${this.sensor.name}] Hold timed out after ${this.holdTimeoutMs / 60000} minutes; `
-      + `now reporting ${this.describeReported()}.`,
+      `[${this.sensor.name}] Hold timed out after ${this.holdTimeoutMs / 60000} minutes; ` +
+        `now reporting ${this.describeReported()}.`,
     );
   }
 
@@ -252,7 +279,8 @@ export class DiscomfortIndexAccessory {
 
   // Every accessory this handler owns reports the same manufacturer/model, distinguished by serial.
   private setupAccessoryInformation(accessory: PlatformAccessory, serialNumber: string): void {
-    accessory.getService(this.platform.Service.AccessoryInformation)!
+    accessory
+      .getService(this.platform.Service.AccessoryInformation)!
       .setCharacteristic(this.platform.Characteristic.Manufacturer, 'SwitchBot')
       .setCharacteristic(this.platform.Characteristic.Model, pkg.displayName)
       .setCharacteristic(this.platform.Characteristic.FirmwareRevision, pkg.version)
@@ -268,8 +296,9 @@ export class DiscomfortIndexAccessory {
   ): Service {
     this.setupAccessoryInformation(accessory, serialNumber);
 
-    const service = accessory.getService(this.platform.Service.TemperatureSensor)
-      || accessory.addService(this.platform.Service.TemperatureSensor);
+    const service =
+      accessory.getService(this.platform.Service.TemperatureSensor) ||
+      accessory.addService(this.platform.Service.TemperatureSensor);
 
     service.setCharacteristic(this.platform.Characteristic.Name, displayName);
 
@@ -277,7 +306,8 @@ export class DiscomfortIndexAccessory {
     // share these props for simplicity; maxValue is widened to 750 for the scaled service's sake (see
     // DI_MAX_VALUE above). The base raw DI never approaches the bounds, but its value is clamped in
     // refresh() defensively all the same.
-    service.getCharacteristic(this.platform.Characteristic.CurrentTemperature)
+    service
+      .getCharacteristic(this.platform.Characteristic.CurrentTemperature)
       .onGet(onGet)
       .setProps({ minValue: DI_MIN_VALUE, maxValue: DI_MAX_VALUE, minStep: 0.1 });
 
@@ -319,7 +349,9 @@ export class DiscomfortIndexAccessory {
 
   // True when there has been a successful refresh no older than the staleness threshold.
   private isFresh(): boolean {
-    return this.lastSuccessAt !== undefined && Date.now() - this.lastSuccessAt <= this.staleThresholdMs;
+    return (
+      this.lastSuccessAt !== undefined && Date.now() - this.lastSuccessAt <= this.staleThresholdMs
+    );
   }
 
   // Throws SERVICE_COMMUNICATION_FAILURE when there has been no successful refresh, or the last one is
@@ -377,10 +409,7 @@ export class DiscomfortIndexAccessory {
       const h = Number(body.humidity);
 
       if (!Number.isFinite(t) || !Number.isFinite(h)) {
-        this.platform.log.warn(
-          `[${sensor.name}] Failed to read temperature/humidity:`,
-          body,
-        );
+        this.platform.log.warn(`[${sensor.name}] Failed to read temperature/humidity:`, body);
         return;
       }
 
@@ -392,9 +421,14 @@ export class DiscomfortIndexAccessory {
       const publish = !this.held || this.lastSuccessAt === undefined;
       // The raw DI normally stays well within range; clamp defensively but warn if it ever fires, as
       // that signals an upstream problem (e.g. an absurd-but-finite reading) rather than mere scaling.
-      this.liveDI = this.clampWithWarning(sensor.name, rawDI, () => this.baseClampWarned, v => {
-        this.baseClampWarned = v;
-      });
+      this.liveDI = this.clampWithWarning(
+        sensor.name,
+        rawDI,
+        () => this.baseClampWarned,
+        (v) => {
+          this.baseClampWarned = v;
+        },
+      );
       if (publish) {
         this.currentDI = this.liveDI;
         this.baseService.updateCharacteristic(
@@ -412,7 +446,7 @@ export class DiscomfortIndexAccessory {
           `${sensor.name}${SCALED_NAME_SUFFIX}`,
           scaledValue,
           () => this.scaledClampWarned,
-          v => {
+          (v) => {
             this.scaledClampWarned = v;
           },
           `; check scale=${this.scale}/offset=${this.offset}`,
@@ -424,8 +458,9 @@ export class DiscomfortIndexAccessory {
             this.currentScaled,
           );
         }
-        scaledDebug = ` [scaled (DI-${this.offset})×${this.scale} = ${scaledValue}`
-          + (this.liveScaled !== scaledValue ? ` → clamped ${this.liveScaled}]` : ']');
+        scaledDebug =
+          ` [scaled (DI-${this.offset})×${this.scale} = ${scaledValue}` +
+          (this.liveScaled !== scaledValue ? ` → clamped ${this.liveScaled}]` : ']');
       }
 
       this.lastSuccessAt = Date.now();
@@ -445,9 +480,7 @@ export class DiscomfortIndexAccessory {
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
-      this.platform.log.error(
-        `[${sensor.name}] SwitchBot API request failed: ${message}`,
-      );
+      this.platform.log.error(`[${sensor.name}] SwitchBot API request failed: ${message}`);
       if (err instanceof Error && err.stack) {
         this.platform.log.debug(`[${sensor.name}] ${err.stack}`);
       }
@@ -481,7 +514,7 @@ export class DiscomfortIndexAccessory {
 
     let json: SwitchBotStatusResponse;
     try {
-      json = await res.json() as SwitchBotStatusResponse;
+      json = (await res.json()) as SwitchBotStatusResponse;
     } catch {
       throw new Error('Failed to parse SwitchBot API response as JSON');
     }

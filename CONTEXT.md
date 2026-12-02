@@ -21,7 +21,7 @@ so HomeKit automation thresholds can resolve finer DI differences.
 _Avoid_: adjusted DI, scaled DI
 
 **Hold**:
-A state in which the *reported* DI is pinned to the value it had at the moment Hold was engaged. It
+A state in which the _reported_ DI is pinned to the value it had at the moment Hold was engaged. It
 is not a stopped sensor and not stopped polling — only the number handed to HomeKit is fixed.
 _Avoid_: freeze, lock, pause, maintain
 
