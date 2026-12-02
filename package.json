@@ -14,7 +14,7 @@
   "homepage": "https://github.com/kamine81/homebridge-switchbot-discomfort-index#readme",
   "main": "dist/index.js",
   "engines": {
-    "node": "^20.19.0 || ^22.12.0 || ^24.0.0 || ^26.0.0",
+    "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
     "homebridge": "^1.8.0 || ^2.0.0-beta.0"
   },
   "scripts": {
@@ -43,7 +43,7 @@
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "@vitest/coverage-v8": "^4.1.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
@@ -52,6 +52,6 @@
     "prettier": "^3.10.1",
     "rimraf": "^6.1.4",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.5"
+    "vitest": "^5.1.2"
   }
 }
