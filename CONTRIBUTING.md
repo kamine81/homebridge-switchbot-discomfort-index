@@ -57,7 +57,7 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `ci`, `perf`, `securi
 2. Branch off `main`
 3. Confirm `npm run build && npm test && npm run lint` all pass
 4. Create a PR following `.github/PULL_REQUEST_TEMPLATE.md`
-5. Request a review once CI (Node 20/22/24 matrix) is green
+5. Request a review once CI (Node 20/22/24/26 matrix) is green
 
 ## Testing guidelines
 
