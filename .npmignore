@@ -1,4 +1,7 @@
 src/
+coverage/
+docs/
+CONTEXT.md
 .claude/
 .serena/
 .gitignore

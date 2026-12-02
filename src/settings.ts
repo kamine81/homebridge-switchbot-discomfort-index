@@ -5,3 +5,5 @@ export const SWITCHBOT_API_TIMEOUT_MS = 10_000;
 export const UUID_PREFIX = 'switchbot-di-';
 export const SCALED_UUID_PREFIX = 'switchbot-di-scaled-';
 export const SCALED_NAME_SUFFIX = ' Scaled';
+export const HOLD_UUID_PREFIX = 'switchbot-di-hold-';
+export const HOLD_NAME_SUFFIX = ' Hold';

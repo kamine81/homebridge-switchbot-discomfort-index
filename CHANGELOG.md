@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- Optional `enableHold` switch accessory that pins the reported Discomfort Index
+  to the value it had when the switch was turned on, so HomeKit automations do
+  not react while the room is deliberately heated (e.g. an air conditioner's
+  sterilisation cycle). Polling continues while Hold is engaged, so the sensor
+  never looks unresponsive and an offline sensor still reports a communication
+  failure.
+- `holdTimeoutMinutes` (default 60, min 1, max 240) releases Hold by itself as a
+  failsafe against a Hold nobody turns off. Hold is not persisted across
+  restarts.
+- `holdAccessoryType` (`switch` | `outlet`, default `switch`) selects the HomeKit
+  service the Hold accessory exposes. Both behave identically; only the Home
+  app's presentation differs. Changing it removes the previous service, so
+  automations referencing the old Hold control must be re-created.
+
 ## [1.0.0] - 2026-07-11
 
 First stable release. No functional changes since 0.2.2 — the plugin has been

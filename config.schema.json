@@ -70,6 +70,41 @@
               "minimum": 0,
               "maximum": 150,
               "description": "DI value subtracted before scaling, to shift the band of interest toward 0 so the result fits HomeKit's 750 trigger cap (confirmed on iOS 26.5; e.g. offset 60, scale 3 maps DI 60→0 and DI 75→45). Largest representable DI is offset + 750 / scale."
+            },
+            "enableHold": {
+              "title": "Add a Hold switch",
+              "type": "boolean",
+              "default": false,
+              "description": "Register an additional switch accessory that, while on, pins the reported Discomfort Index to the value it had when the switch was turned on. Use it to stop HomeKit automations from reacting while the room is deliberately heated, e.g. during an air conditioner sterilisation cycle."
+            },
+            "holdAccessoryType": {
+              "title": "Hold accessory type",
+              "type": "string",
+              "required": true,
+              "default": "switch",
+              "oneOf": [
+                {
+                  "title": "Switch",
+                  "enum": [
+                    "switch"
+                  ]
+                },
+                {
+                  "title": "Outlet",
+                  "enum": [
+                    "outlet"
+                  ]
+                }
+              ],
+              "description": "Which HomeKit service the Hold accessory exposes. Both behave identically; only how the Home app presents and groups the accessory differs. Changing this on an existing install replaces the service, so any automation, scene or shortcut that referenced the old button must be re-created."
+            },
+            "holdTimeoutMinutes": {
+              "title": "Hold timeout (minutes)",
+              "type": "integer",
+              "default": 60,
+              "minimum": 1,
+              "maximum": 240,
+              "description": "How long Hold stays engaged before releasing itself (1-240 minutes, default 60). A failsafe: a Hold left on would pin the DI indefinitely while the sensor still looks healthy."
             }
           }
         }
@@ -102,6 +137,21 @@
           "type": "number",
           "condition": {
             "functionBody": "return model.sensors && model.sensors[arrayIndices] && model.sensors[arrayIndices].enableScale === true;"
+          }
+        },
+        "sensors[].enableHold",
+        {
+          "key": "sensors[].holdAccessoryType",
+          "type": "select",
+          "condition": {
+            "functionBody": "return model.sensors && model.sensors[arrayIndices] && model.sensors[arrayIndices].enableHold === true;"
+          }
+        },
+        {
+          "key": "sensors[].holdTimeoutMinutes",
+          "type": "number",
+          "condition": {
+            "functionBody": "return model.sensors && model.sensors[arrayIndices] && model.sensors[arrayIndices].enableHold === true;"
           }
         }
       ]

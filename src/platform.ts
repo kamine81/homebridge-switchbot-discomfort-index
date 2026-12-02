@@ -8,9 +8,9 @@ import {
   Service,
 } from 'homebridge';
 
-import { PLATFORM_NAME, PLUGIN_NAME, SCALED_NAME_SUFFIX, SCALED_UUID_PREFIX, UUID_PREFIX } from './settings';
+import { HOLD_NAME_SUFFIX, HOLD_UUID_PREFIX, PLATFORM_NAME, PLUGIN_NAME, SCALED_NAME_SUFFIX, SCALED_UUID_PREFIX, UUID_PREFIX } from './settings';
 import { DiscomfortIndexAccessory } from './platformAccessory';
-import { isValidDeviceId, isSensorConfig, isValidToken, type SensorConfig } from './utils';
+import { DEFAULT_HOLD_ACCESSORY_TYPE, DEFAULT_HOLD_TIMEOUT_MINUTES, isValidDeviceId, isSensorConfig, isValidToken, resolveHoldAccessoryType, resolveHoldTimeoutMinutes, type SensorConfig } from './utils';
 
 export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
   public readonly Service: typeof Service;
@@ -92,10 +92,39 @@ export class SwitchBotDiscomfortIndexPlatform implements DynamicPlatformPlugin {
         );
       }
 
-      // One handler per device drives both accessories from a single API poll. It is keyed by the
+      // When enabled, a switch or outlet accessory lets the operator pin the reported DI
+      // (see CONTEXT.md: Hold).
+      let holdAccessory: PlatformAccessory | undefined;
+      if (sensor.enableHold) {
+        const holdUuid = this.api.hap.uuid.generate(`${HOLD_UUID_PREFIX}${sensor.deviceId}`);
+        validUuids.add(holdUuid);
+        holdAccessory = this.resolveAccessory(holdUuid, sensor.name + HOLD_NAME_SUFFIX, sensor);
+      } else {
+        // These only take effect on the hold accessory; without enableHold they are ignored. Warn only
+        // about values that would actually have changed something: the Homebridge UI writes every
+        // field's default into config.json, so warning on mere presence would fire for operators who
+        // never touched Hold at all. An invalid value resolves to the default but carries a warning, so
+        // it counts as set: otherwise a typo would stay silent until Hold is enabled.
+        const timeout = resolveHoldTimeoutMinutes(sensor.holdTimeoutMinutes);
+        const accessoryType = resolveHoldAccessoryType(sensor.holdAccessoryType);
+        const ignored = [
+          timeout.value !== DEFAULT_HOLD_TIMEOUT_MINUTES || timeout.warning !== undefined
+            ? 'holdTimeoutMinutes' : undefined,
+          accessoryType.value !== DEFAULT_HOLD_ACCESSORY_TYPE || accessoryType.warning !== undefined
+            ? 'holdAccessoryType' : undefined,
+        ].filter((f): f is string => f !== undefined);
+        if (ignored.length > 0) {
+          this.log.warn(
+            `[${sensor.name}] ${ignored.join('/')} ${ignored.length === 1 ? 'is' : 'are'} set but enableHold `
+            + `is not enabled; ${ignored.length === 1 ? 'it' : 'they'} will be ignored.`,
+          );
+        }
+      }
+
+      // One handler per device drives every accessory from a single API poll. It is keyed by the
       // base UUID; stop any previous handler before replacing it to avoid leaking its timer.
       this.handlers.get(baseUuid)?.stop();
-      const handler = new DiscomfortIndexAccessory(this, baseAccessory, token, secret, scaledAccessory);
+      const handler = new DiscomfortIndexAccessory(this, baseAccessory, token, secret, scaledAccessory, holdAccessory);
       this.handlers.set(baseUuid, handler);
       this.scheduleStart(handler, sensor.name, startIndex * 200);
       startIndex++;

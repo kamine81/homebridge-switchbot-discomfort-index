@@ -2,9 +2,9 @@ import { CharacteristicValue, PlatformAccessory, Service } from 'homebridge';
 import { randomUUID } from 'crypto';
 
 import pkg from '../package.json';
-import { SCALED_NAME_SUFFIX, SWITCHBOT_API_BASE, SWITCHBOT_API_TIMEOUT_MS } from './settings';
+import { HOLD_NAME_SUFFIX, SCALED_NAME_SUFFIX, SWITCHBOT_API_BASE, SWITCHBOT_API_TIMEOUT_MS } from './settings';
 import { SwitchBotDiscomfortIndexPlatform } from './platform';
-import { buildSwitchBotAuthHeaders, calculateDiscomfortIndex, isSensorConfig, isValidDeviceId, resolveOffset, resolveScale, resolveUpdateInterval, type SensorConfig } from './utils';
+import { buildSwitchBotAuthHeaders, calculateDiscomfortIndex, isSensorConfig, isValidDeviceId, resolveHoldAccessoryType, resolveHoldTimeoutMinutes, resolveOffset, resolveScale, resolveUpdateInterval, type SensorConfig } from './utils';
 
 export type { SensorConfig } from './utils';
 
@@ -44,8 +44,17 @@ export class DiscomfortIndexAccessory {
   private readonly scaledService?: Service;
   private readonly scale: number;
   private readonly offset: number;
+  // The values reported to HomeKit. Normally they track the live readings below; while Hold is
+  // engaged they stay pinned at the value they had when Hold was engaged.
   private currentDI = 0;       // raw DI exposed by the base accessory
   private currentScaled = 0;   // (DI - offset) * scale exposed by the scaled accessory
+  // The latest readings, updated on every successful refresh regardless of Hold.
+  private liveDI = 0;
+  private liveScaled = 0;
+  private holdService?: Service;
+  private held = false;
+  private holdTimeoutMs = 0;
+  private holdTimer?: NodeJS.Timeout;
   // Timestamp (ms) of the last successful refresh, or undefined before the first success. Getters serve
   // the last reading until it is older than staleThresholdMs, then report a communication failure.
   private lastSuccessAt?: number;
@@ -64,6 +73,7 @@ export class DiscomfortIndexAccessory {
     private readonly token: string,
     private readonly secret: string,
     scaledAccessory?: PlatformAccessory,
+    holdAccessory?: PlatformAccessory,
   ) {
     const raw: unknown = accessory.context.sensor;
     if (!isSensorConfig(raw)) {
@@ -107,6 +117,146 @@ export class DiscomfortIndexAccessory {
       this.scale = 1;
       this.offset = 0;
     }
+
+    if (holdAccessory) {
+      this.setupHoldService(holdAccessory);
+    }
+  }
+
+  // Configures the Hold accessory: a Switch or an Outlet that, while on, pins the reported DI. Both
+  // service types carry only an `On` characteristic, so the choice changes nothing but how the Home app
+  // presents and groups the accessory.
+  private setupHoldService(accessory: PlatformAccessory): void {
+    const displayName = this.sensor.name + HOLD_NAME_SUFFIX;
+
+    this.setupAccessoryInformation(accessory, `${this.sensor.deviceId}-hold`);
+
+    const { value: accessoryType, warning: typeWarning } = resolveHoldAccessoryType(this.sensor.holdAccessoryType);
+    if (typeWarning) {
+      this.platform.log.warn(`[${displayName}] ${typeWarning}`);
+    }
+    const wanted = accessoryType === 'outlet' ? this.platform.Service.Outlet : this.platform.Service.Switch;
+    const other = accessoryType === 'outlet' ? this.platform.Service.Switch : this.platform.Service.Outlet;
+
+    // The Hold accessory keeps its UUID when the type changes, so a cached accessory still carries the
+    // service of the previous type. Left in place it would surface as a second button on the same tile.
+    const staleService = accessory.getService(other);
+    if (staleService) {
+      this.platform.log.info(`[${displayName}] Switching the Hold accessory to a ${accessoryType}.`);
+      accessory.removeService(staleService);
+    }
+
+    const service = accessory.getService(wanted) || accessory.addService(wanted);
+
+    const { value: timeoutMinutes, warning } = resolveHoldTimeoutMinutes(this.sensor.holdTimeoutMinutes);
+    if (warning) {
+      this.platform.log.warn(`[${displayName}] ${warning}`);
+    }
+    this.holdTimeoutMs = timeoutMinutes * 60 * 1000;
+
+    service.setCharacteristic(this.platform.Characteristic.Name, displayName);
+    service.getCharacteristic(this.platform.Characteristic.On)
+      .onGet(() => this.held)
+      .onSet(value => this.setHold(Boolean(value)));
+
+    // Homebridge restores cached characteristic values on startup, so a Hold left on before a restart
+    // would come back on while this freshly constructed handler has Hold disengaged. Pushing off here
+    // keeps the visible switch in step with the handler that actually owns the state. The same applies
+    // without a restart: a config reload builds a new handler but reuses the cached accessory.
+    service.updateCharacteristic(this.platform.Characteristic.On, false);
+
+    accessory.on('identify', () => {
+      this.platform.log.info(`[${displayName}] identify`);
+    });
+
+    this.holdService = service;
+  }
+
+  private setHold(on: boolean): void {
+    if (on === this.held) {
+      return;
+    }
+    this.held = on;
+
+    this.clearHoldTimer();
+
+    if (on) {
+      // The timeout is a failsafe against a Hold nobody turns off: the DI would stay pinned while the
+      // sensor still looks healthy, so nothing would ever surface the mistake.
+      this.holdTimer = setTimeout(() => this.releaseHoldOnTimeout(), this.holdTimeoutMs);
+      this.platform.log.info(
+        `[${this.sensor.name}] Hold engaged; reporting ${this.describeReported()} until released.`,
+      );
+      return;
+    }
+
+    // Releasing republishes the live readings straight away. Waiting for the next tick would leave the
+    // pinned value in place for up to a full update interval after the operator released Hold.
+    this.publishLive();
+    this.platform.log.info(`[${this.sensor.name}] Hold released; now reporting ${this.describeReported()}.`);
+  }
+
+  // Names what HomeKit is being told, for logs. Before the first successful poll `currentDI` is still
+  // its initial 0, which was never measured; naming it would invite chasing a reading that never was.
+  // Once the reading is stale HomeKit gets a communication failure, not the last DI, so say that.
+  private describeReported(): string {
+    if (this.lastSuccessAt === undefined) {
+      return 'no reading yet';
+    }
+    return this.isFresh() ? `DI ${this.currentDI}` : 'a communication failure (reading is stale)';
+  }
+
+  private clearHoldTimer(): void {
+    if (this.holdTimer) {
+      clearTimeout(this.holdTimer);
+      this.holdTimer = undefined;
+    }
+  }
+
+  // Releases Hold when the timeout expires. The switch is pushed back to off as well, otherwise the
+  // Home app would keep showing Hold as engaged and a tap would read as "turn off" on an already
+  // released Hold, leaving the operator unable to re-engage it in one tap.
+  private releaseHoldOnTimeout(): void {
+    this.holdTimer = undefined;
+    this.held = false;
+    this.publishLive();
+    this.holdService?.updateCharacteristic(this.platform.Characteristic.On, false);
+    this.platform.log.info(
+      `[${this.sensor.name}] Hold timed out after ${this.holdTimeoutMs / 60000} minutes; `
+      + `now reporting ${this.describeReported()}.`,
+    );
+  }
+
+  // Copies the latest readings into the reported values and pushes them to HomeKit. Does nothing unless
+  // the last reading is fresh: before the first successful poll there is no reading (pushing the initial
+  // 0 would hand HomeKit a DI that was never measured), and once the reading is stale pushing it would
+  // announce outdated data as a change. The getters keep reporting a communication failure instead, and
+  // the next successful refresh publishes because Hold is no longer engaged.
+  private publishLive(): void {
+    if (!this.isFresh()) {
+      return;
+    }
+    this.currentDI = this.liveDI;
+    this.baseService.updateCharacteristic(
+      this.platform.Characteristic.CurrentTemperature,
+      this.currentDI,
+    );
+    if (this.scaledService) {
+      this.currentScaled = this.liveScaled;
+      this.scaledService.updateCharacteristic(
+        this.platform.Characteristic.CurrentTemperature,
+        this.currentScaled,
+      );
+    }
+  }
+
+  // Every accessory this handler owns reports the same manufacturer/model, distinguished by serial.
+  private setupAccessoryInformation(accessory: PlatformAccessory, serialNumber: string): void {
+    accessory.getService(this.platform.Service.AccessoryInformation)!
+      .setCharacteristic(this.platform.Characteristic.Manufacturer, 'SwitchBot')
+      .setCharacteristic(this.platform.Characteristic.Model, pkg.displayName)
+      .setCharacteristic(this.platform.Characteristic.FirmwareRevision, pkg.version)
+      .setCharacteristic(this.platform.Characteristic.SerialNumber, serialNumber);
   }
 
   // Configures the AccessoryInformation and TemperatureSensor services on an accessory.
@@ -116,11 +266,7 @@ export class DiscomfortIndexAccessory {
     serialNumber: string,
     onGet: () => CharacteristicValue,
   ): Service {
-    accessory.getService(this.platform.Service.AccessoryInformation)!
-      .setCharacteristic(this.platform.Characteristic.Manufacturer, 'SwitchBot')
-      .setCharacteristic(this.platform.Characteristic.Model, pkg.displayName)
-      .setCharacteristic(this.platform.Characteristic.FirmwareRevision, pkg.version)
-      .setCharacteristic(this.platform.Characteristic.SerialNumber, serialNumber);
+    this.setupAccessoryInformation(accessory, serialNumber);
 
     const service = accessory.getService(this.platform.Service.TemperatureSensor)
       || accessory.addService(this.platform.Service.TemperatureSensor);
@@ -158,6 +304,7 @@ export class DiscomfortIndexAccessory {
       clearInterval(this.timer);
       this.timer = undefined;
     }
+    this.clearHoldTimer();
   }
 
   private handleGetBase(): CharacteristicValue {
@@ -170,11 +317,16 @@ export class DiscomfortIndexAccessory {
     return this.currentScaled;
   }
 
+  // True when there has been a successful refresh no older than the staleness threshold.
+  private isFresh(): boolean {
+    return this.lastSuccessAt !== undefined && Date.now() - this.lastSuccessAt <= this.staleThresholdMs;
+  }
+
   // Throws SERVICE_COMMUNICATION_FAILURE when there has been no successful refresh, or the last one is
   // older than the staleness threshold. Without the staleness check a sensor that went offline after one
   // success would keep answering reads with a frozen value, so automations would act on outdated data.
   private ensureFresh(): void {
-    if (this.lastSuccessAt !== undefined && Date.now() - this.lastSuccessAt <= this.staleThresholdMs) {
+    if (this.isFresh()) {
       return;
     }
 
@@ -234,22 +386,29 @@ export class DiscomfortIndexAccessory {
 
       const di = calculateDiscomfortIndex(t, h);
       const rawDI = Math.round(di * 10) / 10;
+      // Hold normally suppresses the update, but there is nothing to hold before the first reading
+      // arrives: Hold can be engaged while the sensor is still unreachable, and pinning a value that
+      // was never measured would leave the accessory reporting 0 forever.
+      const publish = !this.held || this.lastSuccessAt === undefined;
       // The raw DI normally stays well within range; clamp defensively but warn if it ever fires, as
       // that signals an upstream problem (e.g. an absurd-but-finite reading) rather than mere scaling.
-      this.currentDI = this.clampWithWarning(sensor.name, rawDI, () => this.baseClampWarned, v => {
+      this.liveDI = this.clampWithWarning(sensor.name, rawDI, () => this.baseClampWarned, v => {
         this.baseClampWarned = v;
       });
-      this.baseService.updateCharacteristic(
-        this.platform.Characteristic.CurrentTemperature,
-        this.currentDI,
-      );
+      if (publish) {
+        this.currentDI = this.liveDI;
+        this.baseService.updateCharacteristic(
+          this.platform.Characteristic.CurrentTemperature,
+          this.currentDI,
+        );
+      }
 
       let scaledDebug = '';
       if (this.scaledService) {
         const scaledValue = Math.round((di - this.offset) * this.scale * 10) / 10;
         // Clamping here means scale/offset push the value past HomeKit's usable range, so the
         // accessory pegs at a boundary and automations stop tracking the DI.
-        this.currentScaled = this.clampWithWarning(
+        this.liveScaled = this.clampWithWarning(
           `${sensor.name}${SCALED_NAME_SUFFIX}`,
           scaledValue,
           () => this.scaledClampWarned,
@@ -258,19 +417,25 @@ export class DiscomfortIndexAccessory {
           },
           `; check scale=${this.scale}/offset=${this.offset}`,
         );
-        this.scaledService.updateCharacteristic(
-          this.platform.Characteristic.CurrentTemperature,
-          this.currentScaled,
-        );
+        if (publish) {
+          this.currentScaled = this.liveScaled;
+          this.scaledService.updateCharacteristic(
+            this.platform.Characteristic.CurrentTemperature,
+            this.currentScaled,
+          );
+        }
         scaledDebug = ` [scaled (DI-${this.offset})×${this.scale} = ${scaledValue}`
-          + (this.currentScaled !== scaledValue ? ` → clamped ${this.currentScaled}]` : ']');
+          + (this.liveScaled !== scaledValue ? ` → clamped ${this.liveScaled}]` : ']');
       }
 
       this.lastSuccessAt = Date.now();
       this.staleWarned = false;
 
+      // While Hold is engaged the live DI logged here is deliberately not the number HomeKit sees, so
+      // say what is actually being reported.
+      const holdDebug = this.held ? ` [held at ${this.currentDI}]` : '';
       this.platform.log.debug(
-        `[${sensor.name}] T=${t}℃ H=${h}% → DI=${rawDI}${scaledDebug}`,
+        `[${sensor.name}] T=${t}℃ H=${h}% → DI=${rawDI}${scaledDebug}${holdDebug}`,
       );
     } catch (err) {
       if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {

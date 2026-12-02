@@ -25,6 +25,13 @@ export interface SensorConfig {
   enableScale?: boolean;
   scale?: number;
   offset?: number;
+  enableHold?: boolean;
+  holdTimeoutMinutes?: number;
+  // Kept as a plain string rather than HoldAccessoryType for the same reason scale/offset are kept
+  // loose: a typo must warn and fall back, not drop the whole sensor. Narrowed by
+  // resolveHoldAccessoryType. `null` is admitted because the Homebridge UI writes it for a "None"
+  // selection, and a sensor must not disappear over a field that has a perfectly good default.
+  holdAccessoryType?: string | null;
 }
 
 export function isSensorConfig(v: unknown): v is SensorConfig {
@@ -36,7 +43,11 @@ export function isSensorConfig(v: unknown): v is SensorConfig {
     (obj.updateInterval === undefined || typeof obj.updateInterval === 'number') &&
     (obj.enableScale === undefined || typeof obj.enableScale === 'boolean') &&
     (obj.scale === undefined || typeof obj.scale === 'number') &&
-    (obj.offset === undefined || typeof obj.offset === 'number')
+    (obj.offset === undefined || typeof obj.offset === 'number') &&
+    (obj.enableHold === undefined || typeof obj.enableHold === 'boolean') &&
+    (obj.holdTimeoutMinutes === undefined || typeof obj.holdTimeoutMinutes === 'number') &&
+    (obj.holdAccessoryType === undefined || obj.holdAccessoryType === null
+      || typeof obj.holdAccessoryType === 'string')
   );
 }
 
@@ -157,4 +168,72 @@ export function buildSwitchBotAuthHeaders(
     .update(token + t + nonce)
     .digest('base64');
   return { sign, t, nonce };
+}
+
+// Keep these in sync with the `holdTimeoutMinutes` field in config.schema.json
+// (minimum/maximum/default). utils.test.ts asserts they match the schema to catch drift.
+const MIN_HOLD_TIMEOUT_MINUTES = 1;
+const MAX_HOLD_TIMEOUT_MINUTES = 240;
+export const DEFAULT_HOLD_TIMEOUT_MINUTES = 60;
+
+// Resolves how long Hold stays engaged before releasing itself. The timeout is a failsafe: a Hold left
+// on would pin the reported DI indefinitely while the sensor still looks healthy, so the upper bound is
+// deliberately a few hours rather than a day. Unlike scale/offset the unit is whole minutes, hence the
+// rounding. The field is named with its unit because the neighbouring `updateInterval` is in seconds and
+// an unqualified `holdTimeout` would invite entering 30 and getting 30 seconds.
+export function resolveHoldTimeoutMinutes(raw: unknown): Readonly<ResolvedValue> {
+  if (raw === undefined) return { value: DEFAULT_HOLD_TIMEOUT_MINUTES };
+
+  if (!Number.isFinite(raw)) {
+    return {
+      value: DEFAULT_HOLD_TIMEOUT_MINUTES,
+      warning: `Invalid holdTimeoutMinutes value (${String(raw)}). Using default of ${DEFAULT_HOLD_TIMEOUT_MINUTES} minutes.`,
+    };
+  }
+
+  const num = raw as number;
+  const rounded = Number.isInteger(num) ? num : Math.round(num);
+  const clamped = Math.min(MAX_HOLD_TIMEOUT_MINUTES, Math.max(MIN_HOLD_TIMEOUT_MINUTES, rounded));
+
+  if (num === clamped) return { value: clamped };
+
+  const parts: string[] = [];
+  if (!Number.isInteger(num)) parts.push(`rounded from ${num} to ${rounded}`);
+  if (clamped !== rounded) {
+    parts.push(`clamped to ${clamped === MIN_HOLD_TIMEOUT_MINUTES ? 'minimum' : 'maximum'} ${clamped}`);
+  }
+
+  return { value: clamped, warning: `holdTimeoutMinutes ${parts.join(', ')}.` };
+}
+
+// Which HomeKit service the Hold accessory exposes. Both carry only an `On` characteristic, so the
+// choice is purely how the Home app presents and groups the accessory; the Hold behaviour is identical.
+export type HoldAccessoryType = 'switch' | 'outlet';
+
+// Keep this list and the default in sync with the `holdAccessoryType` enum in config.schema.json.
+// utils.test.ts asserts they match to catch drift.
+const HOLD_ACCESSORY_TYPES: readonly HoldAccessoryType[] = ['switch', 'outlet'];
+export const DEFAULT_HOLD_ACCESSORY_TYPE: HoldAccessoryType = 'switch';
+
+// Resolves the Hold accessory's service type. The default is 'switch' because that is what installs
+// predating this option already have: defaulting to anything else would silently swap the service on an
+// accessory HomeKit automations may already reference.
+export function resolveHoldAccessoryType(
+  raw: unknown,
+): Readonly<{ value: HoldAccessoryType; warning?: string }> {
+  // null is what the Homebridge UI stores for a "None" selection, which it offers on any select that
+  // is not marked required. The schema marks this field required so the option is gone, but a config
+  // saved before that can still carry a null; it means "unset", not "invalid".
+  if (raw === undefined || raw === null) return { value: DEFAULT_HOLD_ACCESSORY_TYPE };
+
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : undefined;
+  if (normalized !== undefined && (HOLD_ACCESSORY_TYPES as readonly string[]).includes(normalized)) {
+    return { value: normalized as HoldAccessoryType };
+  }
+
+  return {
+    value: DEFAULT_HOLD_ACCESSORY_TYPE,
+    warning: `Invalid holdAccessoryType value (${String(raw)}). Expected one of ${HOLD_ACCESSORY_TYPES.join(', ')}. `
+      + `Using ${DEFAULT_HOLD_ACCESSORY_TYPE}.`,
+  };
 }

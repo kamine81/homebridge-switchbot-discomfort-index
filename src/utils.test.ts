@@ -8,6 +8,8 @@ import {
   isValidDeviceId,
   isValidToken,
   resolveOffset,
+  resolveHoldAccessoryType,
+  resolveHoldTimeoutMinutes,
   resolveScale,
   resolveUpdateInterval,
 } from './utils';
@@ -265,5 +267,115 @@ describe('isSensorConfig', () => {
 
   it('returns false for a non-object', () => {
     expect(isSensorConfig('string')).toBe(false);
+  });
+});
+
+describe('resolveHoldTimeoutMinutes', () => {
+  it('defaults when the value is absent', () => {
+    expect(resolveHoldTimeoutMinutes(undefined)).toEqual({ value: 60 });
+  });
+
+  it('accepts a value inside the allowed range without warning', () => {
+    expect(resolveHoldTimeoutMinutes(90)).toEqual({ value: 90 });
+  });
+
+  it('rounds a fractional value, since the timeout is expressed in whole minutes', () => {
+    const result = resolveHoldTimeoutMinutes(30.4);
+    expect(result.value).toBe(30);
+    expect(result.warning).toContain('rounded');
+  });
+
+  it('clamps out-of-range values and warns', () => {
+    expect(resolveHoldTimeoutMinutes(0).value).toBe(1);
+    expect(resolveHoldTimeoutMinutes(0).warning).toContain('minimum');
+    expect(resolveHoldTimeoutMinutes(999).value).toBe(240);
+    expect(resolveHoldTimeoutMinutes(999).warning).toContain('maximum');
+  });
+
+  it('falls back to the default and warns on a non-finite value', () => {
+    const result = resolveHoldTimeoutMinutes('soon');
+    expect(result.value).toBe(60);
+    expect(result.warning).toContain('Invalid holdTimeoutMinutes');
+  });
+});
+
+describe('holdTimeoutMinutes bounds stay in sync with config.schema.json', () => {
+  const props = schema.schema.properties.sensors.items.properties;
+
+  it('declares holdTimeoutMinutes as an integer field in the schema', () => {
+    expect(props.holdTimeoutMinutes.type).toBe('integer');
+  });
+
+  it('resolveHoldTimeoutMinutes matches the schema default/minimum/maximum', () => {
+    const { default: def, minimum, maximum } = props.holdTimeoutMinutes;
+    expect(resolveHoldTimeoutMinutes(undefined).value).toBe(def);
+    expect(resolveHoldTimeoutMinutes(minimum - 1).value).toBe(minimum);
+    expect(resolveHoldTimeoutMinutes(maximum + 1).value).toBe(maximum);
+  });
+});
+
+describe('resolveHoldAccessoryType', () => {
+  it('defaults to switch when unset, so an existing install keeps the accessory it was set up with', () => {
+    const result = resolveHoldAccessoryType(undefined);
+    expect(result.value).toBe('switch');
+    expect(result.warning).toBeUndefined();
+  });
+
+  it.each(['switch', 'outlet'])('accepts %s', type => {
+    const result = resolveHoldAccessoryType(type);
+    expect(result.value).toBe(type);
+    expect(result.warning).toBeUndefined();
+  });
+
+  it('accepts a value with surrounding whitespace and mixed case', () => {
+    expect(resolveHoldAccessoryType('  Outlet ').value).toBe('outlet');
+  });
+
+  it.each([
+    ['an unknown service name', 'lightbulb'],
+    ['a non-string', 42],
+    ['an empty string', ''],
+  ])('falls back to switch and warns for %s', (_label, raw) => {
+    const result = resolveHoldAccessoryType(raw);
+    expect(result.value).toBe('switch');
+    expect(result.warning).toContain('Invalid holdAccessoryType');
+  });
+});
+
+describe('holdAccessoryType stays in sync with config.schema.json', () => {
+  const props = schema.schema.properties.sensors.items.properties;
+
+  it('declares the same default as the resolver', () => {
+    expect(props.holdAccessoryType.default).toBe(resolveHoldAccessoryType(undefined).value);
+  });
+
+  // A non-required select gets a "None" option (value null) prepended by the Homebridge UI's form
+  // library. There is no such thing as "no Hold accessory type" - the field always has a default -
+  // so the option is meaningless and marking the field required is what removes it.
+  it('is marked required so the UI does not offer a meaningless None option', () => {
+    expect(props.holdAccessoryType.required).toBe(true);
+  });
+
+  it('offers exactly the values the resolver accepts', () => {
+    const schemaValues = props.holdAccessoryType.oneOf.flatMap(o => o.enum);
+    expect(schemaValues).toEqual(['switch', 'outlet']);
+    for (const value of schemaValues) {
+      expect(resolveHoldAccessoryType(value).warning).toBeUndefined();
+    }
+  });
+});
+
+// The Homebridge UI prepends a "None" option (value null) to every non-required select, so a config
+// saved before holdAccessoryType was marked required can carry an explicit null. Treating it as
+// invalid would make isSensorConfig reject the whole sensor over a field with a perfectly good default.
+describe('holdAccessoryType tolerates an explicit null', () => {
+  it('keeps the sensor valid', () => {
+    expect(isSensorConfig({ name: 'a', deviceId: 'AABBCCDDEEFF', holdAccessoryType: null })).toBe(true);
+  });
+
+  it('resolves null to the default without warning', () => {
+    const result = resolveHoldAccessoryType(null);
+    expect(result.value).toBe('switch');
+    expect(result.warning).toBeUndefined();
   });
 });
